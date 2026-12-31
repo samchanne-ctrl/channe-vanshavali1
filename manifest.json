@@ -1,0 +1,56 @@
+{
+  "id": "./",
+  "name": "चन्ने वंशावळ | Channe Family Tree",
+  "short_name": "चन्ने वंशावळ",
+  "description": "Channe Family Tree App (चन्ने वंशावळ) — record family lineage, ancestors, inter-family relations, relatives map, and printable family records for future generations.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FDF8F0",
+  "theme_color": "#7A1C1C",
+  "lang": "mr",
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "categories": [
+    "lifestyle",
+    "social",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshot-desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "चन्ने वंशावळ - Desktop Tree Diagram"
+    },
+    {
+      "src": "./screenshot-mobile.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "चन्ने वंशावळ - Mobile Family View"
+    }
+  ]
+}

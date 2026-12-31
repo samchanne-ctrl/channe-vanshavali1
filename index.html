@@ -1,0 +1,3139 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>चन्ने वंशावळ | Channe Family Tree App</title>
+
+  <!-- PWA Manifest & Theme Meta Tags -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#7A1C1C" />
+  <meta name="description" content="चन्ने परिवार अ‍ॅप (Channe Family Tree) — आपल्या सर्व नातेवाईकांची, पूर्वजांची आणि नातेसंबंधांची नोंद ठेवण्यासाठी." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="चन्ने वंशावळ" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Sans Devanagari, Tiro Devanagari Marathi & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tiro+Devanagari+Marathi&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS & JS for Interactive Relatives Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Devanagari"', '"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Tiro Devanagari Marathi"', '"Noto Sans Devanagari"', 'serif'],
+          },
+          colors: {
+            saffron: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              200: '#FDE68A',
+              500: '#F59E0B',
+              600: '#D97706',
+              700: '#B45309',
+            },
+            maroon: {
+              700: '#991B1B',
+              800: '#7A1C1C',
+              900: '#581111',
+            },
+            gold: {
+              500: '#C59B27',
+              600: '#A67C00',
+            },
+            parchment: '#FDF8F0',
+            forest: {
+              700: '#15803D',
+              800: '#166534',
+              900: '#14532D',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+      background-color: #FDF8F0;
+      color: #2D1A12;
+    }
+
+    .heritage-bg {
+      background-color: #FDF8F0;
+      background-image: radial-gradient(#C59B2724 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #FEF3C7; }
+    ::-webkit-scrollbar-thumb { background: #7A1C1C; border-radius: 9999px; }
+
+    /* Traditional CSS Family Box Tree Connectors */
+    .tree-container ul {
+      padding-top: 26px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+    .tree-container li {
+      float: left;
+      text-align: center;
+      list-style-type: none;
+      position: relative;
+      padding: 26px 10px 0 10px;
+    }
+    .tree-container li::before,
+    .tree-container li::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 50%;
+      border-top: 2px solid #C59B27;
+      width: 50%;
+      height: 26px;
+    }
+    .tree-container li::after {
+      right: auto;
+      left: 50%;
+      border-left: 2px solid #C59B27;
+    }
+    .tree-container li:only-child::after,
+    .tree-container li:only-child::before { display: none; }
+    .tree-container li:only-child { padding-top: 0; }
+    .tree-container li:first-child::before,
+    .tree-container li:last-child::after { border: 0 none; }
+    .tree-container li:last-child::before {
+      border-right: 2px solid #C59B27;
+      border-radius: 0 8px 0 0;
+    }
+    .tree-container li:first-child::after { border-radius: 8px 0 0 0; }
+    .tree-container ul ul::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border-left: 2px solid #C59B27;
+      width: 0;
+      height: 26px;
+    }
+
+    #relativesMap {
+      height: 440px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 10;
+    }
+
+    /* Person-to-Person Diagram Node Highlighting */
+    .diagram-node {
+      transition: transform 0.18s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+    .diagram-node:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+      z-index: 30;
+    }
+    .diagram-node.dimmed { opacity: 0.22; filter: grayscale(40%); }
+    .diagram-node.highlighted .node-ring {
+      box-shadow: 0 0 0 5px #10B981, 0 0 18px rgba(16, 185, 129, 0.85);
+    }
+    .diagram-edge { transition: opacity 0.2s ease, stroke-width 0.2s ease; }
+    .diagram-edge.dimmed { opacity: 0.14; }
+    .diagram-edge.highlighted {
+      stroke: #10B981 !important;
+      stroke-width: 3.5px !important;
+      opacity: 1 !important;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      .no-print { display: none !important; }
+      #printPreviewArea {
+        display: block !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-family-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1.5px solid #7A1C1C !important;
+      }
+      /* Diagram Print Mode */
+      body.print-diagram-mode .tab-section { display: none !important; }
+      body.print-diagram-mode #tab-tree { display: block !important; }
+      body.print-diagram-mode #tab-tree > :not(#diagramViewWrapper) { display: none !important; }
+      body.print-diagram-mode #diagramViewWrapper {
+        display: block !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      body.print-diagram-mode #diagramToolbar,
+      body.print-diagram-mode #relationFinderBar { display: none !important; }
+      body.print-diagram-mode #diagramCanvasViewport {
+        overflow: visible !important;
+        padding: 0 !important;
+        border: none !important;
+      }
+      body.print-diagram-mode #diagramZoomStage { transform: none !important; }
+    }
+  </style>
+</head>
+<body class="heritage-bg min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <!-- Local Preview Mode Banner (shown only when running in localStorage fallback) -->
+  <div id="localModeBanner" class="hidden bg-amber-100 border-b border-amber-400 text-maroon-900 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 font-semibold">
+        <span>💾</span>
+        <span data-i18n="localModeBannerText">लोकल प्रिव्ह्यू मोड (स्थानिक सेव्ह) — ऑनलाइन सिंकसाठी index.html मध्ये Firebase Config जोडा.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="localSwitchUserDialog()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-400 text-maroon-900 font-bold hover:bg-amber-50 transition" data-i18n="btnLocalSwitch">खाते बदला / लॉगआउट</button>
+        <button onclick="document.getElementById('localModeBanner').classList.add('hidden')" class="px-2 py-0.5 rounded text-maroon-900 font-bold hover:bg-amber-200">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-maroon-900 via-maroon-800 to-amber-900 text-amber-50 shadow-lg sticky top-0 z-40 no-print border-b-2 border-gold-500">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Logo & Title -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('tree')">
+        <div id="headerLogo" class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 drop-shadow-md"></div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-extrabold font-serif tracking-tight text-amber-100 leading-tight" data-i18n="appTitle">चन्ने वंशावळ</h1>
+          <p class="text-xs sm:text-sm text-amber-300 font-medium" data-i18n="appSubtitle">Channe Family Tree • आपली मुळे, आपला अभिमान</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Sync Badge, Language Toggle & User Badge -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div id="syncStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-100" title="Data Sync Mode">
+          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+          <span id="syncStatusText">जोडत आहे...</span>
+        </div>
+
+        <button id="langToggleBtn" onclick="toggleLanguage()" class="px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-100 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <span>🌐</span>
+          <span id="langToggleLabel">English</span>
+        </button>
+
+        <div id="userStatusBadge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/25 border border-amber-400/30 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="headerUserName" class="font-medium text-amber-100 truncate max-w-[150px]">...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav id="mainNav" class="hidden bg-maroon-900/95 border-t border-gold-500/30 overflow-x-auto">
+      <div class="max-w-7xl mx-auto px-2 sm:px-6 flex items-center gap-1 sm:gap-2 py-2 whitespace-nowrap">
+        <button onclick="switchTab('tree')" data-tab="tree" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          🌳 <span data-i18n="tabTree">वंशावळ वृक्ष</span>
+        </button>
+        <button onclick="switchTab('add')" data-tab="add" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          ➕ <span data-i18n="tabAdd">कुटुंब जोडा</span>
+        </button>
+        <button onclick="switchTab('map')" data-tab="map" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          🗺️ <span data-i18n="tabMap">नातेवाईक नकाशा</span>
+        </button>
+        <button onclick="switchTab('merge')" data-tab="merge" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          🔗 <span data-i18n="tabMerge">पूर्वज जोडणी</span>
+        </button>
+        <button onclick="switchTab('approvals')" data-tab="approvals" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 relative">
+          🛡️ <span data-i18n="tabApprovals">मंजुरी व परवानगी</span>
+          <span id="pendingCountBadge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-400 text-maroon-900 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('print')" data-tab="print" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          🖨️ <span data-i18n="tabPrint">निवडक प्रिंट</span>
+        </button>
+        <button onclick="switchTab('about')" data-tab="about" class="nav-btn px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          ℹ️ <span data-i18n="tabAbout">अ‍ॅप माहिती</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Purpose Banner -->
+  <div class="bg-gradient-to-r from-amber-100 via-orange-50 to-amber-100 border-b border-amber-300 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-start sm:items-center gap-3 text-xs sm:text-sm text-maroon-900">
+      <span class="text-lg shrink-0">🙏</span>
+      <p class="leading-relaxed font-medium" data-i18n="purposeBanner">
+        चन्ने परिवार अ‍ॅप (Channe Family App) हे केवळ आपल्या सर्व नातेवाईकांची नोंद ठेवण्यासाठी आहे — मग ते जवळ राहत असोत किंवा दूरवर राहत असोत. आपल्या पुढच्या पिढीला आपल्या कुटुंबाची, पूर्वजांची आणि नातेसंबंधांची संपूर्ण माहिती मिळावी हाच यामागचा एकमेव उद्देश आहे.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+    <!-- Loading Screen -->
+    <section id="loadingScreen" class="flex flex-col items-center justify-center py-20 text-center">
+      <div class="w-14 h-14 border-4 border-amber-500 border-t-maroon-800 rounded-full animate-spin mb-4"></div>
+      <p class="text-maroon-800 font-semibold text-base" data-i18n="loadingMsg">चन्ने वंशावळ लोड होत आहे...</p>
+    </section>
+
+    <!-- Onboarding / Registration Screen -->
+    <section id="onboardingScreen" class="hidden max-w-2xl mx-auto bg-white rounded-3xl shadow-xl border-2 border-amber-300 overflow-hidden">
+      <div class="bg-gradient-to-br from-maroon-900 via-maroon-800 to-amber-800 p-6 sm:p-8 text-center text-amber-50">
+        <div id="onboardingLogo" class="w-24 h-24 mx-auto mb-3 drop-shadow-lg"></div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold font-serif" data-i18n="welcomeTitle">चन्ने वंशावळ अ‍ॅपमध्ये आपले स्वागत आहे</h2>
+        <p class="text-amber-200 text-sm mt-2" data-i18n="onboardingSubtitle">
+          फसवणूक टाळण्यासाठी प्रत्येक नवीन सदस्याची नोंद आधीच्या प्रमाणित कुटुंबाकडून तपासली जाते.
+        </p>
+      </div>
+
+      <form id="registrationForm" class="p-6 sm:p-8 space-y-4">
+        <div id="founderNoticeBanner" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm">
+          <strong data-i18n="founderNoticeTitle">🌟 आपण पहिले सदस्य (मूळ संस्थापक) आहात!</strong>
+          <p class="mt-1" data-i18n="founderNoticeBody">अ‍ॅपमध्ये अद्याप कोणतीही नोंद नाही. नोंदणी पूर्ण करताच तुम्हाला थेट 'मूळ संस्थापक' म्हणून मान्यता मिळेल आणि तुम्ही पहिले कुटुंब जोडू शकाल.</p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="regNameLabel">तुमचे पूर्ण नाव *</label>
+          <input type="text" id="regName" required placeholder="उदा. राजेश चन्ने" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="regCityLabel">गाव / शहर *</label>
+            <input type="text" id="regCity" required placeholder="उदा. बसमत / पुणे" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="regPhoneLabel">संपर्क क्रमांक / मोबाईल (ऐच्छिक)</label>
+            <input type="tel" id="regContact" placeholder="उदा. 98XXXXXXXX" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div id="referenceFamilyContainer" class="hidden">
+          <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="regRefLabel">ओळखीचे प्रमाणित कुटुंब / सदस्य निवडा (मंजुरीसाठी) *</label>
+          <select id="regRefSelect" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white"></select>
+          <p class="text-xs text-gray-500 mt-1" data-i18n="regRefHelp">आधीच प्रमाणित असलेल्या कुटुंबातील सदस्य तुमची ओळख पटवून मंजुरी देतील.</p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="regRelationNoteLabel">तुमचा चन्ने कुटुंबाशी संबंध (थोडक्यात)</label>
+          <input type="text" id="regRelationNote" placeholder="उदा. श्री. ... यांचा मुलगा / जावई / नातू" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-maroon-800 to-amber-700 hover:from-maroon-900 hover:to-amber-800 text-white font-bold text-base shadow-md transition">
+          <span data-i18n="regSubmitBtn">नोंदणी करा व पुढे जा</span>
+        </button>
+
+        <div id="localQuickTestWrap" class="hidden pt-2 text-center border-t border-amber-100">
+          <button type="button" onclick="quickLocalFounderStart()" class="text-xs text-maroon-800 font-bold underline hover:text-amber-700" data-i18n="btnLocalQuickFounder">
+            ⚡ लोकल मोड: संस्थापक म्हणून झटपट चाचणी सुरू करा
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Pending Approval Screen -->
+    <section id="pendingScreen" class="hidden max-w-xl mx-auto bg-white rounded-3xl shadow-xl border-2 border-amber-300 p-8 text-center">
+      <div class="w-20 h-20 mx-auto rounded-full bg-amber-100 flex items-center justify-center text-4xl mb-4">⏳</div>
+      <h2 class="text-2xl font-extrabold text-maroon-900 mb-2" data-i18n="pendingTitle">मंजुरी प्रलंबित आहे (Pending Approval)</h2>
+      <p class="text-gray-700 text-sm sm:text-base leading-relaxed mb-4" data-i18n="pendingDesc">
+        सुरक्षिततेसाठी व अनोळखी व्यक्तींपासून वंशावळ जपण्यासाठी तुमची विनंती आधीच्या प्रमाणित चन्ने कुटुंबांकडे पाठवली आहे. मंजुरी मिळताच तुम्हाला संपूर्ण वंशावळ दिसेल व तुमचे कुटुंब जोडता येईल.
+      </p>
+      <div class="bg-amber-50 rounded-2xl p-4 text-left text-xs sm:text-sm border border-amber-200 space-y-1">
+        <p><strong>नाव:</strong> <span id="pendingUserName"></span></p>
+        <p><strong>शहर:</strong> <span id="pendingUserCity"></span></p>
+        <p><strong>स्थिती:</strong> <span class="text-amber-700 font-bold" id="pendingUserStatus">प्रलंबित</span></p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: TREE VIEW ==================== -->
+    <section id="tab-tree" class="tab-section hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-amber-200 no-print">
+        <div>
+          <h2 class="text-xl font-extrabold text-maroon-900 flex items-center gap-2">
+            🌳 <span data-i18n="treeHeading">चन्ने वंशावळ वृक्ष</span>
+          </h2>
+          <p class="text-xs text-gray-600" data-i18n="treeSubheading">एक कुटुंब एका चौकटीत • ज्येष्ठ पूर्वज वरच्या बाजूला (जन्मवर्षानुसार) • इतर कुटुंबांशी नातेसंबंध</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex bg-amber-100 p-1 rounded-xl border border-amber-300" role="tablist">
+            <button id="btnViewDiagram" onclick="setTreeViewMode('diagram')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 bg-maroon-800 text-white shadow">
+              🧬 <span data-i18n="modePersonDiagram">सदस्य वंशवेल आकृती</span>
+            </button>
+            <button id="btnViewBox" onclick="setTreeViewMode('box')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 text-maroon-900 hover:bg-amber-200">
+              🗂️ <span data-i18n="modeFamilyBox">कुटुंब चौकट वृक्ष</span>
+            </button>
+          </div>
+          <button onclick="switchTab('add')" class="px-4 py-2 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white text-xs sm:text-sm font-bold shadow transition">
+            + <span data-i18n="btnAddFamily">कुटुंब जोडा</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State (Zero Fake Data + Schematic Preview) -->
+      <div id="treeEmptyState" class="hidden bg-white rounded-3xl border-2 border-dashed border-amber-400 p-6 sm:p-10 text-center max-w-2xl mx-auto my-6 space-y-5">
+        <div class="text-5xl">🌱</div>
+        <div>
+          <h3 class="text-xl font-extrabold text-maroon-900 mb-2" data-i18n="emptyTreeTitle">वंशावळ अद्याप रिकामी आहे</h3>
+          <p class="text-gray-600 text-sm sm:text-base" data-i18n="emptyTreeDesc">
+            कोणतीही खोटी किंवा नमुना माहिती यात भरलेली नाही. कृपया आपल्या चन्ने कुटुंबातील सर्वात ज्येष्ठ पूर्वजांपासून किंवा आपल्या स्वतःच्या कुटुंबापासून पहिली अस्सल नोंद सुरू करा.
+          </p>
+        </div>
+
+        <div class="bg-parchment border border-amber-200 rounded-2xl p-4">
+          <div class="text-[11px] font-bold text-amber-800 mb-2" data-i18n="emptySchematicLabel">आकृती नमुना (कोणतीही खोटी माहिती जतन केलेली नाही)</div>
+          <svg viewBox="0 0 420 190" class="w-full max-w-md mx-auto h-auto">
+            <defs>
+              <marker id="prevArrow" markerWidth="8" markerHeight="8" refX="4" refY="7" orient="auto">
+                <path d="M0,0 L4,7 L8,0 Z" fill="#2563EB"/>
+              </marker>
+            </defs>
+            <circle cx="155" cy="30" r="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="3"/>
+            <text x="155" y="34" text-anchor="middle" font-size="14">👴</text>
+            <text x="155" y="60" text-anchor="middle" font-size="10" font-weight="bold" fill="#1E3A8A">आजोबा</text>
+            <line x1="175" y1="30" x2="245" y2="30" stroke="#2563EB" stroke-width="2"/>
+            <text x="210" y="35" text-anchor="middle" font-size="13" fill="#DC2626">♥</text>
+            <circle cx="265" cy="30" r="18" fill="#EFF6FF" stroke="#2563EB" stroke-width="3"/>
+            <text x="265" y="34" text-anchor="middle" font-size="14">👵</text>
+            <text x="265" y="60" text-anchor="middle" font-size="10" font-weight="bold" fill="#1E3A8A">आजी</text>
+            <line x1="210" y1="42" x2="210" y2="68" stroke="#2563EB" stroke-width="2"/>
+            <line x1="155" y1="68" x2="265" y2="68" stroke="#2563EB" stroke-width="2"/>
+            <line x1="155" y1="68" x2="155" y2="82" stroke="#2563EB" stroke-width="2" marker-end="url(#prevArrow)"/>
+            <circle cx="155" cy="100" r="18" fill="#F0FDF4" stroke="#16A34A" stroke-width="3"/>
+            <text x="155" y="104" text-anchor="middle" font-size="14">👨</text>
+            <text x="155" y="128" text-anchor="middle" font-size="10" font-weight="bold" fill="#166534">वडील</text>
+            <line x1="175" y1="100" x2="245" y2="100" stroke="#16A34A" stroke-width="2"/>
+            <text x="210" y="105" text-anchor="middle" font-size="13" fill="#DC2626">♥</text>
+            <circle cx="265" cy="100" r="18" fill="#F0FDF4" stroke="#16A34A" stroke-width="3"/>
+            <text x="265" y="104" text-anchor="middle" font-size="14">👩</text>
+            <text x="265" y="128" text-anchor="middle" font-size="10" font-weight="bold" fill="#166534">आई</text>
+            <line x1="210" y1="112" x2="210" y2="142" stroke="#16A34A" stroke-width="2" marker-end="url(#prevArrow)"/>
+            <circle cx="210" cy="162" r="17" fill="#FFFBEB" stroke="#D97706" stroke-width="3"/>
+            <text x="210" y="166" text-anchor="middle" font-size="13">👶</text>
+            <text x="210" y="187" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400E">नवीन पिढी / नवजात</text>
+          </svg>
+        </div>
+
+        <button onclick="switchTab('add')" class="px-6 py-3 rounded-xl bg-gradient-to-r from-maroon-800 to-amber-700 text-white font-bold shadow-md hover:opacity-95 transition">
+          ➕ <span data-i18n="btnAddFirstFamily">पहिले कुटुंब जोडा</span>
+        </button>
+      </div>
+
+      <!-- MODE 1: PERSON-TO-PERSON GENERATIONAL ARROW DIAGRAM -->
+      <div id="diagramViewWrapper" class="hidden space-y-3">
+        <!-- Relationship Finder Bar -->
+        <div id="relationFinderBar" class="bg-white rounded-2xl border border-amber-200 shadow-sm p-3.5 no-print space-y-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-extrabold text-maroon-900 flex items-center gap-1 shrink-0">
+              🔍 <span data-i18n="relFinderTitle">नाते शोधा:</span>
+            </span>
+            <select id="relFinderPerson1" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"></select>
+            <span class="text-amber-700 font-bold text-xs">↔</span>
+            <select id="relFinderPerson2" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"></select>
+            <button onclick="findMemberRelationship()" class="px-3.5 py-1.5 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs font-bold shadow-sm transition shrink-0">
+              ✨ <span data-i18n="btnFindRelation">नाते शोधा</span>
+            </button>
+            <button onclick="clearRelationshipHighlight()" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold border border-gray-300 shrink-0">
+              <span data-i18n="btnClear">साफ करा</span>
+            </button>
+          </div>
+          <div id="relationResultBanner" class="hidden p-3 rounded-xl bg-gradient-to-r from-amber-50 to-emerald-50 border border-emerald-400 text-xs sm:text-sm space-y-1.5"></div>
+        </div>
+
+        <!-- Diagram Toolbar Controls -->
+        <div id="diagramToolbar" class="bg-white rounded-2xl border border-amber-200 shadow-sm p-3 flex flex-wrap items-center justify-between gap-2 no-print">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-maroon-900">
+            <input type="text" id="diagramSearchInput" oninput="renderPersonDiagram()" placeholder="नाव किंवा शहर शोधा..." class="px-3 py-1 text-xs rounded-lg border border-amber-300 w-36 sm:w-44" />
+            <label class="flex items-center gap-1 cursor-pointer bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
+              <input type="checkbox" id="chkDiagArrows" checked onchange="renderPersonDiagram()" class="accent-maroon-800" />
+              <span data-i18n="togArrows">बाण (▼)</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
+              <input type="checkbox" id="chkDiagHearts" checked onchange="renderPersonDiagram()" class="accent-maroon-800" />
+              <span data-i18n="togHearts">हृदय (♥)</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer bg-amber-50 px-2 py-1 rounded-lg border border-amber-200">
+              <input type="checkbox" id="chkDiagBands" checked onchange="renderPersonDiagram()" class="accent-maroon-800" />
+              <span data-i18n="togBands">पिढी पट्टे</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center bg-amber-100 rounded-xl p-1 border border-amber-300">
+              <button onclick="zoomDiagram(-0.1)" class="px-2 py-0.5 text-sm font-bold text-maroon-900 hover:bg-amber-200 rounded-lg">−</button>
+              <span id="diagramZoomLabel" class="px-2 text-xs font-bold text-maroon-900">100%</span>
+              <button onclick="zoomDiagram(0.1)" class="px-2 py-0.5 text-sm font-bold text-maroon-900 hover:bg-amber-200 rounded-lg">+</button>
+              <button onclick="fitDiagramToScreen()" class="px-2 py-0.5 text-xs font-semibold text-maroon-800 hover:bg-amber-200 rounded-lg ml-1">Fit</button>
+              <button onclick="resetDiagramZoom()" class="px-2 py-0.5 text-xs font-semibold text-maroon-800 hover:bg-amber-200 rounded-lg">1:1</button>
+            </div>
+            <button onclick="downloadDiagramSVG()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+              ⬇️ <span data-i18n="btnDownloadSvg">डाउनलोड आकृती (SVG)</span>
+            </button>
+            <button onclick="printDiagramOnly()" class="px-3 py-1.5 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white text-xs font-bold shadow-sm transition flex items-center gap-1">
+              🖨️ <span data-i18n="btnPrintDiagram">आकृती प्रिंट करा</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Diagram Canvas Viewport -->
+        <div id="diagramCanvasViewport" class="bg-white rounded-3xl border-2 border-amber-200 shadow-inner overflow-auto relative min-h-[500px]">
+          <div id="diagramZoomStage" class="origin-top-left transition-transform duration-150 relative"></div>
+        </div>
+      </div>
+
+      <!-- MODE 2: FAMILY BOX TREE VIEW -->
+      <div id="treeCanvasWrapper" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-end gap-2 bg-white p-3 rounded-2xl border border-amber-200 no-print">
+          <input type="text" id="treeSearchInput" oninput="renderTree()" placeholder="नाव, शहर किंवा नाते शोधा..." class="px-3 py-1.5 text-sm rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none w-44 sm:w-56" />
+          <div class="flex items-center bg-amber-100 rounded-xl p-1 border border-amber-300">
+            <button onclick="zoomTree(-0.1)" class="px-2.5 py-1 text-sm font-bold text-maroon-900 hover:bg-amber-200 rounded-lg">−</button>
+            <span id="zoomLevelLabel" class="px-2 text-xs font-bold text-maroon-900">100%</span>
+            <button onclick="zoomTree(0.1)" class="px-2.5 py-1 text-sm font-bold text-maroon-900 hover:bg-amber-200 rounded-lg">+</button>
+            <button onclick="resetTreeZoom()" class="px-2 py-1 text-xs font-semibold text-maroon-800 hover:bg-amber-200 rounded-lg ml-1">Reset</button>
+          </div>
+        </div>
+        <div class="bg-white/90 rounded-3xl border border-amber-200 shadow-inner overflow-auto p-6 min-h-[480px]">
+          <div id="treeZoomContainer" class="tree-container origin-top-left transition-transform duration-200 inline-block min-w-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ADD / EDIT FAMILY ==================== -->
+    <section id="tab-add" class="tab-section hidden max-w-5xl mx-auto">
+      <div class="bg-white rounded-3xl shadow-lg border border-amber-200 overflow-hidden">
+        <div class="bg-gradient-to-r from-maroon-800 to-amber-800 px-6 py-4 text-white flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-extrabold" id="familyFormTitle" data-i18n="addFamilyHeading">नवीन कुटुंब / पूर्वज जोडा</h2>
+            <p class="text-xs text-amber-200" data-i18n="addFamilySub">एक कुटुंब एका चौकटीत नोंदवा • जन्माने, लग्नाने, दत्तक किंवा इतर कारणाने चन्ने परिवारातील सदस्य</p>
+          </div>
+          <button id="cancelEditBtn" onclick="resetFamilyForm()" class="hidden px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-bold">
+            ✕ <span data-i18n="btnCancelEdit">रद्द करा</span>
+          </button>
+        </div>
+
+        <form id="familyForm" class="p-5 sm:p-8 space-y-6">
+          <input type="hidden" id="editFamilyId" value="" />
+
+          <!-- Duplicate Ancestor Detection Banner -->
+          <div id="duplicateWarningBox" class="hidden p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm space-y-2">
+            <div class="font-bold flex items-center gap-2">
+              ⚠️ <span data-i18n="dupWarningTitle">हा पूर्वज / कुटुंब वंशावळीत आधीच असू शकते!</span>
+            </div>
+            <p class="text-xs" data-i18n="dupWarningDesc">जर हे तेच पूर्वज असतील, तर नवीन डुप्लिकेट न बनवता थेट त्यांना 'पालक / पूर्वज कुटुंब' म्हणून जोडा:</p>
+            <div id="duplicateSuggestionsList" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="labelHeadName">कुटुंबप्रमुखाचे नाव (Head Member) *</label>
+              <input type="text" id="famHeadName" required oninput="checkDuplicateAncestors()" placeholder="उदा. स्व. रामराव चन्ने" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="labelBoxTitle">कुटुंब चौकटीचे शीर्षक (ऐच्छिक)</label>
+              <input type="text" id="famBoxTitle" placeholder="उदा. चन्ने कुटुंब (बसमत)" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="labelParentFamily">पालक / पूर्वज कुटुंब (Parent Ancestor Family)</label>
+              <select id="famParentId" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="">-- मूळ पूर्वज (Root Ancestor / सर्वात वर) --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="labelCitySelect">सध्याचे गाव / शहर *</label>
+              <div class="flex gap-2">
+                <input type="text" id="famCity" required list="presetCities" placeholder="उदा. बसमत, पुणे, मुंबई..." class="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                <button type="button" onclick="lookupCityCoords()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-maroon-900 text-xs font-bold shrink-0">
+                  📍 <span data-i18n="btnLocate">शोधा</span>
+                </button>
+              </div>
+              <datalist id="presetCities">
+                <option value="Basmat, Maharashtra"></option>
+                <option value="Hingoli, Maharashtra"></option>
+                <option value="Mahagaon, Maharashtra"></option>
+                <option value="Kalamnuri, Maharashtra"></option>
+                <option value="Aundha Nagnath, Maharashtra"></option>
+                <option value="Sengaon, Maharashtra"></option>
+                <option value="Purna, Maharashtra"></option>
+                <option value="Parbhani, Maharashtra"></option>
+                <option value="Jintur, Maharashtra"></option>
+                <option value="Nanded, Maharashtra"></option>
+                <option value="Jalna, Maharashtra"></option>
+                <option value="Beed, Maharashtra"></option>
+                <option value="Washim, Maharashtra"></option>
+                <option value="Akola, Maharashtra"></option>
+                <option value="Yavatmal, Maharashtra"></option>
+                <option value="Pune, Maharashtra"></option>
+                <option value="Mumbai, Maharashtra"></option>
+                <option value="Chhatrapati Sambhajinagar, Maharashtra"></option>
+                <option value="Nagpur, Maharashtra"></option>
+                <option value="Nashik, Maharashtra"></option>
+                <option value="Latur, Maharashtra"></option>
+                <option value="Solapur, Maharashtra"></option>
+                <option value="Kolhapur, Maharashtra"></option>
+                <option value="Amravati, Maharashtra"></option>
+                <option value="Hyderabad, Telangana"></option>
+                <option value="Bengaluru, Karnataka"></option>
+                <option value="New Delhi, India"></option>
+              </datalist>
+              <p id="coordStatusText" class="text-[11px] text-gray-500 mt-1"></p>
+              <input type="hidden" id="famLat" />
+              <input type="hidden" id="famLng" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-amber-50/70 p-4 rounded-2xl border border-amber-200">
+            <div>
+              <label class="block text-sm font-bold text-maroon-900 mb-1" data-i18n="labelFamilyPhoto">संपूर्ण कुटुंबाचा एकत्रित फोटो (Family Altogether Photo)</label>
+              <input type="file" id="famPhotoInput" accept="image/*" onchange="handleFamilyPhotoUpload(event)" class="w-full text-xs text-gray-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-maroon-800 file:text-white file:font-semibold hover:file:bg-maroon-900" />
+              <div id="famPhotoPreviewWrap" class="hidden mt-2 flex items-center gap-3">
+                <img id="famPhotoPreview" class="h-16 w-24 object-cover rounded-lg border border-amber-300" alt="Family preview" />
+                <button type="button" onclick="clearFamilyPhoto()" class="text-xs text-red-700 font-bold underline">काढा</button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <label class="block text-sm font-bold text-maroon-900" data-i18n="labelPrivacy">गोपनीयता (Privacy Setting)</label>
+              <select id="famPrivacy" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm">
+                <option value="public" data-i18n="privPublic">🌐 सर्वांसाठी खुले (सत्यापित सदस्यांना सर्व माहिती दिसेल)</option>
+                <option value="private_head_only" data-i18n="privHeadOnly">🔒 खाजगी (फक्त कुटुंबप्रमुखाचे नाव दिसेल, इतर माहिती लपवली जाईल)</option>
+                <option value="completely_hidden" data-i18n="privHidden">🙈 पूर्णपणे लपवा (फक्त तुम्हाला आणि संस्थापकांना दिसेल)</option>
+              </select>
+              <label class="flex items-center gap-2 text-xs text-maroon-900 cursor-pointer pt-1">
+                <input type="checkbox" id="famHideFromMap" class="rounded text-maroon-800 focus:ring-amber-500" />
+                <span data-i18n="labelHideMap">नकाशावरून हे कुटुंब लपवा (Hide from Map)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Inter-Family Relations -->
+          <div class="border-t border-amber-200 pt-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-lg font-extrabold text-maroon-900" data-i18n="interFamTitle">🔗 इतर कुटुंबांशी असलेले नाते (Inter-Family Relations)</h3>
+                <p class="text-xs text-gray-600" data-i18n="interFamSub">या कुटुंबाचे वंशावळीतील इतर कोणत्याही कुटुंबाशी नाते असल्यास येथे जोडा.</p>
+              </div>
+              <button type="button" onclick="addInterFamilyRow()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow">
+                + <span data-i18n="btnAddInterFam">दुसऱ्या कुटुंबाशी नाते जोडा</span>
+              </button>
+            </div>
+            <div id="interFamilyLinksContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Members List -->
+          <div class="border-t border-amber-200 pt-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-lg font-extrabold text-maroon-900" data-i18n="membersSectionTitle">👥 कुटुंबातील सदस्य (पूर्वज व वर्तमान सदस्य)</h3>
+                <p class="text-xs text-gray-600" data-i18n="membersSectionSub">प्रत्येक सदस्य जन्माने, लग्नाने, दत्तक किंवा इतर कारणाने चन्ने परिवारातील नोंदवा.</p>
+              </div>
+              <button type="button" onclick="addMemberRow()" class="px-4 py-2 rounded-xl bg-forest-800 hover:bg-forest-900 text-white text-xs sm:text-sm font-bold shadow">
+                + <span data-i18n="btnAddMember">सदस्य जोडा</span>
+              </button>
+            </div>
+            <div id="membersListContainer" class="space-y-4"></div>
+          </div>
+
+          <div class="pt-4 border-t border-amber-200 flex justify-end gap-3">
+            <button type="button" onclick="resetFamilyForm()" class="px-5 py-2.5 rounded-xl border border-amber-400 text-maroon-900 font-bold text-sm hover:bg-amber-50">
+              <span data-i18n="btnClear">साफ करा</span>
+            </button>
+            <button type="submit" id="saveFamilyBtn" class="px-7 py-2.5 rounded-xl bg-gradient-to-r from-maroon-800 to-amber-700 hover:from-maroon-900 hover:to-amber-800 text-white font-bold text-sm shadow-md transition">
+              💾 <span data-i18n="btnSaveFamily">कुटुंब जतन करा</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RELATIVES MAP ==================== -->
+    <section id="tab-map" class="tab-section hidden space-y-5">
+      <div class="bg-white p-5 rounded-3xl shadow-sm border border-amber-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-xl font-extrabold text-maroon-900">🗺️ <span data-i18n="mapHeading">नातेवाईक नकाशा व शोध</span></h2>
+            <p class="text-xs text-gray-600" data-i18n="mapSubheading">दूरवर किंवा जवळ राहणारे चन्ने नातेवाईक शोधा. नातेसंबंध व संपर्क पाहण्यासाठी समोरील कुटुंबाची परवानगी आवश्यक आहे.</p>
+          </div>
+          <input type="text" id="mapSearchInput" oninput="renderMapAndDirectory()" placeholder="नाव, शहर किंवा व्यवसाय शोधा..." class="px-4 py-2 text-sm rounded-xl border border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none w-full sm:w-72" />
+        </div>
+        <div id="relativesMap" class="border-2 border-amber-300 shadow-inner bg-amber-50 flex items-center justify-center text-xs text-maroon-800"></div>
+      </div>
+      <div id="mapDirectoryList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 4: MERGE DUPLICATE ANCESTORS ==================== -->
+    <section id="tab-merge" class="tab-section hidden max-w-3xl mx-auto">
+      <div class="bg-white rounded-3xl shadow-lg border border-amber-200 p-6 sm:p-8 space-y-5">
+        <div>
+          <h2 class="text-xl font-extrabold text-maroon-900">🔗 <span data-i18n="mergeHeading">समान पूर्वज एकत्र करा (Merge Common Ancestors)</span></h2>
+          <p class="text-sm text-gray-600 mt-1" data-i18n="mergeDesc">
+            जर दूरवर राहणाऱ्या दोन नातेवाईकांनी एकाच पूर्वजाची नोंद वेगवेगळी केली असेल, तर येथे त्या दोन नोंदी एकत्र करून एकच पूर्वज चौकट बनवता येते. दोन्हीकडील सर्व शाखा आपोआप एकाच वृक्षात जोडल्या जातील.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300">
+            <label class="block text-xs font-bold text-emerald-900 mb-1" data-i18n="mergeKeepLabel">१. मुख्य पूर्वज चौकट (ठेवायची नोंद)</label>
+            <select id="mergePrimarySelect" class="w-full px-3 py-2 rounded-xl border border-emerald-400 bg-white text-sm"></select>
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300">
+            <label class="block text-xs font-bold text-amber-900 mb-1" data-i18n="mergeDupLabel">२. डुप्लिकेट पूर्वज चौकट (एकत्र करून काढायची नोंद)</label>
+            <select id="mergeDuplicateSelect" class="w-full px-3 py-2 rounded-xl border border-amber-400 bg-white text-sm"></select>
+          </div>
+        </div>
+
+        <button onclick="executeMergeAncestors()" class="w-full py-3 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white font-bold shadow transition">
+          🔗 <span data-i18n="btnMergeNow">दोन्ही पूर्वज एकत्र करा</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: APPROVALS & PERMISSIONS ==================== -->
+    <section id="tab-approvals" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-3xl shadow-sm border border-amber-200 p-6">
+        <h2 class="text-lg font-extrabold text-maroon-900 mb-1">🛡️ <span data-i18n="approvalsUsersHeading">नवीन कुटुंब नोंदणी मंजुरी (Anti-Fraud Verification)</span></h2>
+        <p class="text-xs text-gray-600 mb-4" data-i18n="approvalsUsersSub">फक्त खऱ्या चन्ने कुटुंबातील नातेवाईकांनाच मंजुरी द्या.</p>
+        <div id="pendingUsersList" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-amber-200 p-6">
+        <h2 class="text-lg font-extrabold text-maroon-900 mb-1">🤝 <span data-i18n="approvalsRelHeading">नातेसंबंध पाहण्याच्या परवानगीच्या विनंत्या</span></h2>
+        <p class="text-xs text-gray-600 mb-4" data-i18n="approvalsRelSub">इतर नातेवाईकांनी तुमच्या कुटुंबाशी असलेले नाते पाहण्यासाठी पाठवलेल्या विनंत्या.</p>
+        <div id="pendingRelationRequestsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: SELECTIVE PRINT ==================== -->
+    <section id="tab-print" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-3xl shadow-sm border border-amber-200 p-6 space-y-5 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-maroon-900">🖨️ <span data-i18n="printHeading">निवडक प्रिंट (Selective Print)</span></h2>
+            <p class="text-xs text-gray-600" data-i18n="printSub">तुम्हाला हवी ती कुटुंबे आणि माहिती निवडून स्वच्छ वंशावळ प्रिंट करा.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="downloadJsonBackup()" class="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-maroon-900 border border-amber-400 font-bold text-xs sm:text-sm shadow-sm transition">
+              💾 <span data-i18n="btnJsonBackupShort">JSON बॅकअप</span>
+            </button>
+            <button onclick="window.print()" class="px-6 py-2.5 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white font-bold text-sm shadow">
+              🖨️ <span data-i18n="btnPrintNow">प्रिंट करा</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="printSelectMode('all')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-maroon-900 text-xs font-bold border border-amber-300" data-i18n="printSelAll">सर्व खुली कुटुंबे</button>
+          <button onclick="printSelectMode('mine')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-maroon-900 text-xs font-bold border border-amber-300" data-i18n="printSelMine">माझी शाखा व पूर्वज</button>
+          <button onclick="printSelectMode('none')" class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold border border-gray-300" data-i18n="printSelNone">सर्व काढा</button>
+        </div>
+
+        <div class="flex flex-wrap gap-4 text-xs sm:text-sm bg-amber-50 p-3 rounded-xl border border-amber-200">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintFamPhoto" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optFamPhoto">एकत्रित कुटुंब फोटो</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintIndPhoto" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optIndPhoto">वैयक्तिक फोटो</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintContact" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optContact">संपर्क व पत्ता</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintDates" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optDates">जन्म / मृत्यू दिनांक</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintCareer" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optCareer">शिक्षण / व्यवसाय / पद</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="optPrintInterFam" checked onchange="renderPrintPreview()" />
+            <span data-i18n="optInterFam">इतर कुटुंबांशी नाते</span>
+          </label>
+        </div>
+
+        <div id="printFamilyCheckboxes" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 border border-amber-100 rounded-xl"></div>
+      </div>
+
+      <div id="printPreviewArea" class="bg-white rounded-3xl shadow-md border border-amber-200 p-6 sm:p-10"></div>
+    </section>
+
+    <!-- ==================== TAB 7: ABOUT & BACKUP/RESTORE ==================== -->
+    <section id="tab-about" class="tab-section hidden max-w-3xl mx-auto space-y-6">
+      <div class="bg-white rounded-3xl shadow-lg border border-amber-200 overflow-hidden">
+        <div class="bg-gradient-to-r from-maroon-900 to-amber-800 p-8 text-center text-amber-50">
+          <div id="aboutLogo" class="w-24 h-24 mx-auto mb-3"></div>
+          <h2 class="text-2xl font-extrabold font-serif">चन्ने वंशावळ (Channe Family App)</h2>
+          <p class="text-amber-200 text-sm mt-1">आपल्या पूर्वजांचा वारसा, पुढच्या पिढीसाठी</p>
+        </div>
+        <div class="p-6 sm:p-8 space-y-5 text-sm sm:text-base text-gray-800 leading-relaxed">
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300">
+            <h3 class="font-bold text-maroon-900 mb-1">मराठी संदेश:</h3>
+            <p>चन्ने परिवार अ‍ॅप (Channe Family App) हे केवळ आपल्या सर्व नातेवाईकांची नोंद ठेवण्यासाठी आहे — मग ते जवळ राहत असोत किंवा दूरवर राहत असोत. आपल्या पुढच्या पिढीला आपल्या कुटुंबाची, पूर्वजांची आणि नातेसंबंधांची संपूर्ण माहिती मिळावी हाच यामागचा एकमेव उद्देश आहे.</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300">
+            <h3 class="font-bold text-maroon-900 mb-1">English Message:</h3>
+            <p>Channe Family App is solely meant to keep a record of our relatives — whether living nearby or far away — and to pass on our family information and heritage to our next generation.</p>
+          </div>
+          <ul class="list-disc pl-5 space-y-2 text-sm text-gray-700">
+            <li><strong>सुरक्षितता:</strong> अनोळखी व्यक्तींपासून वंशावळ जपण्यासाठी प्रत्येक नवीन कुटुंबाला आधीच्या प्रमाणित कुटुंबाची मंजुरी आवश्यक आहे.</li>
+            <li><strong>संपर्क व गुगल मॅप:</strong> प्रत्येक सदस्याचा मोबाईल क्रमांक (थेट कॉल / व्हॉट्सअ‍ॅप) व गुगल मॅप पत्ता जतन करता येतो.</li>
+            <li><strong>ऑटो बॅकअप / स्थानिक प्रिव्ह्यू:</strong> Firebase उपलब्ध नसताना अ‍ॅप आपोआप लोकल स्टोरेज मोडमध्ये चालते.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- JSON Backup & Restore Card -->
+      <div class="bg-white rounded-3xl shadow-lg border-2 border-amber-300 p-6 sm:p-8 space-y-5 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+          <div>
+            <h3 class="text-lg font-extrabold text-maroon-900">💾 <span data-i18n="backupTitle">डेटा बॅकअप आणि पुनर्संचयित (JSON Backup & Restore)</span></h3>
+            <p class="text-xs text-gray-600" data-i18n="backupSub">तुमच्या संपूर्ण वंशावळीची व फोटोची सुरक्षित ऑफलाइन प्रत जतन करा किंवा परत आणा.</p>
+          </div>
+          <span id="lastBackupBadge" class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-[11px] font-bold text-maroon-900"></span>
+        </div>
+
+        <div id="backupReminderBanner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-400 text-xs text-amber-950 font-semibold">
+          ⚠️ <span data-i18n="backupReminderText">तुम्ही गेल्या ३० दिवसांत बॅकअप घेतलेला नाही. सुरक्षिततेसाठी कृपया आजच JSON बॅकअप डाउनलोड करा.</span>
+        </div>
+
+        <!-- Live Stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div class="p-3 rounded-2xl bg-parchment border border-amber-200">
+            <div id="statFamilies" class="text-xl font-extrabold text-maroon-900">0</div>
+            <div class="text-[11px] text-gray-600 font-semibold" data-i18n="statFamLabel">कुटुंबे</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-parchment border border-amber-200">
+            <div id="statMembers" class="text-xl font-extrabold text-maroon-900">0</div>
+            <div class="text-[11px] text-gray-600 font-semibold" data-i18n="statMemLabel">सदस्य</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-parchment border border-amber-200">
+            <div id="statPhotos" class="text-xl font-extrabold text-maroon-900">0</div>
+            <div class="text-[11px] text-gray-600 font-semibold" data-i18n="statPhotoLabel">फोटो</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-parchment border border-amber-200">
+            <div id="statSize" class="text-xl font-extrabold text-maroon-900">0 KB</div>
+            <div class="text-[11px] text-gray-600 font-semibold" data-i18n="statSizeLabel">अंदाजे आकार</div>
+          </div>
+        </div>
+
+        <button onclick="downloadJsonBackup()" class="w-full py-3 rounded-xl bg-forest-800 hover:bg-forest-900 text-white font-bold text-sm shadow transition">
+          ⬇️ <span data-i18n="btnDownloadBackup">JSON बॅकअप डाउनलोड करा</span>
+        </button>
+
+        <!-- Founder-Only Restore Section -->
+        <div id="restoreSectionWrap" class="hidden pt-4 border-t border-amber-200 space-y-3">
+          <h4 class="text-sm font-extrabold text-maroon-900">♻️ <span data-i18n="restoreTitle">बॅकअपमधून रिस्टोअर करा (फक्त संस्थापकांसाठी)</span></h4>
+          <input type="file" id="restoreFileInput" accept=".json,application/json" onchange="handleRestoreFileSelected(event)" class="w-full text-xs text-gray-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-maroon-800 file:text-white file:font-semibold" />
+
+          <div id="restorePreviewBox" class="hidden p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-3 text-xs">
+            <div id="restorePreviewText" class="font-semibold text-blue-900"></div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
+                <input type="radio" name="restoreMode" value="add_missing" checked />
+                <span data-i18n="modeAddMissing">फक्त नवीन/नसलेल्या नोंदी जोडा</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer font-semibold">
+                <input type="radio" name="restoreMode" value="upsert" />
+                <span data-i18n="modeUpsert">जुने ID अपडेट करा व नवीन जोडा</span>
+              </label>
+            </div>
+            <button onclick="executeJsonRestore()" class="px-5 py-2 rounded-xl bg-maroon-800 hover:bg-maroon-900 text-white font-bold shadow">
+              ♻️ <span data-i18n="btnStartRestore">रिस्टोअर सुरू करा</span>
+            </button>
+          </div>
+
+          <div id="restoreProgressWrap" class="hidden space-y-1.5">
+            <div class="w-full h-2.5 bg-amber-100 rounded-full overflow-hidden">
+              <div id="restoreProgressBar" class="h-full bg-forest-800 transition-all" style="width:0%"></div>
+            </div>
+            <div id="restoreResultText" class="text-xs font-bold text-maroon-900"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Family Details Modal -->
+  <div id="familyDetailModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 no-print">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border-2 border-amber-400">
+      <div class="sticky top-0 bg-gradient-to-r from-maroon-900 to-amber-800 text-white px-6 py-4 flex items-center justify-between z-10">
+        <h3 id="modalFamilyTitle" class="text-lg sm:text-xl font-extrabold truncate">...</h3>
+        <button onclick="closeFamilyModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div id="modalFamilyBody" class="p-5 sm:p-6 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Member Relation & Quick Link Modal -->
+  <div id="memberDetailModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 no-print">
+    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border-2 border-amber-400">
+      <div class="sticky top-0 bg-gradient-to-r from-maroon-900 to-amber-800 text-white px-6 py-4 flex items-center justify-between z-10">
+        <h3 id="memberModalTitle" class="text-lg font-extrabold truncate">...</h3>
+        <button onclick="closeMemberModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div id="memberModalBody" class="p-5 sm:p-6 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Relation Path Modal -->
+  <div id="relationPathModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border-2 border-amber-400 overflow-hidden">
+      <div class="bg-gradient-to-r from-forest-800 to-emerald-700 text-white px-6 py-4 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">🤝 नातेसंबंधाचा दुवा (Relation Path)</h3>
+        <button onclick="document.getElementById('relationPathModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">✕</button>
+      </div>
+      <div id="relationPathBody" class="p-6 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Modal -->
+  <div id="customConfirmModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-amber-300 space-y-4">
+      <h4 id="confirmModalTitle" class="text-lg font-extrabold text-maroon-900">खात्री करा</h4>
+      <p id="confirmModalMessage" class="text-sm text-gray-700"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-100">रद्द करा</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-maroon-800 text-white text-sm font-bold hover:bg-maroon-900">होय, पुढे जा</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ======================================================================
+      // 1. FIREBASE CONFIG
+      // Replace `null` below with your Firebase Web App config object to enable
+      // live multi-device sync across GitHub Pages. When `null`, the app runs
+      // smoothly in Local Preview Mode (browser localStorage).
+      // Tip: Restrict your API key by HTTP referrer in Google Cloud Console
+      // and configure Firestore Security Rules.
+      // ======================================================================
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'channe-vanshavali-app';
+      const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+      // Local Mode Persistence Keys
+      const LOCAL_STORE_KEY = 'channe_vanshavali_local_v1';
+      const LAST_BACKUP_KEY = 'channe_last_backup_at';
+      const FIRESTORE_DOC_LIMIT_BYTES = 950000; // Safe margin below 1 MiB limit
+
+      // ======================================================================
+      // 2. CUSTOM PRETTY BANYAN TREE SVG LOGO
+      // ======================================================================
+      const CHANNE_LOGO_SVG = `
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+          <defs>
+            <linearGradient id="goldRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FDE68A"/>
+              <stop offset="50%" stop-color="#C59B27"/>
+              <stop offset="100%" stop-color="#92400E"/>
+            </linearGradient>
+            <radialGradient id="innerBg" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#FDF8F0"/>
+              <stop offset="100%" stop-color="#FEF3C7"/>
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="56" fill="url(#goldRing)" />
+          <circle cx="60" cy="60" r="51" fill="#7A1C1C" />
+          <circle cx="60" cy="60" r="47" fill="url(#innerBg)" stroke="#C59B27" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <path d="M60 11 L64 17 L56 17 Z" fill="#C59B27"/>
+          <path d="M60 109 L64 103 L56 103 Z" fill="#C59B27"/>
+          <path d="M56 88 Q57 72 55 60 Q50 52 40 48 M64 88 Q63 72 65 60 Q70 52 80 48" stroke="#78350F" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M44 54 L44 78 M76 54 L76 78" stroke="#92400E" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          <path d="M50 88 Q60 82 70 88" stroke="#78350F" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <rect x="56" y="58" width="8" height="28" rx="3" fill="#78350F"/>
+          <circle cx="60" cy="40" r="17" fill="#15803D"/>
+          <circle cx="43" cy="48" r="13" fill="#166534"/>
+          <circle cx="77" cy="48" r="13" fill="#166534"/>
+          <circle cx="51" cy="34" r="11" fill="#22C55E" opacity="0.85"/>
+          <circle cx="69" cy="34" r="11" fill="#22C55E" opacity="0.85"/>
+          <circle cx="60" cy="36" r="3" fill="#FDE047"/>
+          <circle cx="44" cy="47" r="2.8" fill="#FDE047"/>
+          <circle cx="76" cy="47" r="2.8" fill="#FDE047"/>
+          <circle cx="52" cy="45" r="2.5" fill="#F59E0B"/>
+          <circle cx="68" cy="45" r="2.5" fill="#F59E0B"/>
+          <path d="M24 90 Q60 98 96 90 L92 101 Q60 108 28 101 Z" fill="#7A1C1C" stroke="#C59B27" stroke-width="1"/>
+          <text x="60" y="99.5" text-anchor="middle" fill="#FEF3C7" font-size="9" font-weight="bold" font-family="Noto Sans Devanagari, sans-serif">चन्ने वंशावळ</text>
+        </svg>
+      `;
+
+      // ======================================================================
+      // 3. BILINGUAL I18N DICTIONARY (MR / EN)
+      // ======================================================================
+      const I18N = {
+        mr: {
+          appTitle: 'चन्ने वंशावळ',
+          appSubtitle: 'Channe Family Tree • आपली मुळे, आपला अभिमान',
+          purposeBanner: 'चन्ने परिवार अ‍ॅप (Channe Family App) हे केवळ आपल्या सर्व नातेवाईकांची नोंद ठेवण्यासाठी आहे — मग ते जवळ राहत असोत किंवा दूरवर राहत असोत. आपल्या पुढच्या पिढीला आपल्या कुटुंबाची, पूर्वजांची आणि नातेसंबंधांची संपूर्ण माहिती मिळावी हाच यामागचा एकमेव उद्देश आहे.',
+          localModeBannerText: 'लोकल प्रिव्ह्यू मोड (स्थानिक सेव्ह) — ऑनलाइन सिंकसाठी index.html मध्ये Firebase Config जोडा.',
+          btnLocalSwitch: 'खाते बदला / लॉगआउट',
+          btnLocalQuickFounder: '⚡ लोकल मोड: संस्थापक म्हणून झटपट चाचणी सुरू करा',
+          loadingMsg: 'चन्ने वंशावळ लोड होत आहे...',
+          tabTree: 'वंशावळ वृक्ष',
+          tabAdd: 'कुटुंब जोडा',
+          tabMap: 'नातेवाईक नकाशा',
+          tabMerge: 'पूर्वज जोडणी',
+          tabApprovals: 'मंजुरी व परवानगी',
+          tabPrint: 'निवडक प्रिंट',
+          tabAbout: 'अ‍ॅप माहिती',
+          welcomeTitle: 'चन्ने वंशावळ अ‍ॅपमध्ये आपले स्वागत आहे',
+          onboardingSubtitle: 'फसवणूक टाळण्यासाठी प्रत्येक नवीन सदस्याची नोंद आधीच्या प्रमाणित कुटुंबाकडून तपासली जाते.',
+          founderNoticeTitle: '🌟 आपण पहिले सदस्य (मूळ संस्थापक) आहात!',
+          founderNoticeBody: "अ‍ॅपमध्ये अद्याप कोणतीही नोंद नाही. नोंदणी पूर्ण करताच तुम्हाला थेट 'मूळ संस्थापक' म्हणून मान्यता मिळेल आणि तुम्ही पहिले कुटुंब जोडू शकाल.",
+          regNameLabel: 'तुमचे पूर्ण नाव *',
+          regCityLabel: 'गाव / शहर *',
+          regPhoneLabel: 'संपर्क क्रमांक / मोबाईल (ऐच्छिक)',
+          regRefLabel: 'ओळखीचे प्रमाणित कुटुंब / सदस्य निवडा (मंजुरीसाठी) *',
+          regRefHelp: 'आधीच प्रमाणित असलेल्या कुटुंबातील सदस्य तुमची ओळख पटवून मंजुरी देतील.',
+          regRelationNoteLabel: 'तुमचा चन्ने कुटुंबाशी संबंध (थोडक्यात)',
+          regSubmitBtn: 'नोंदणी करा व पुढे जा',
+          pendingTitle: 'मंजुरी प्रलंबित आहे (Pending Approval)',
+          pendingDesc: 'सुरक्षिततेसाठी व अनोळखी व्यक्तींपासून वंशावळ जपण्यासाठी तुमची विनंती आधीच्या प्रमाणित चन्ने कुटुंबांकडे पाठवली आहे.',
+          treeHeading: 'चन्ने वंशावळ वृक्ष',
+          treeSubheading: 'एक कुटुंब एका चौकटीत • ज्येष्ठ पूर्वज वरच्या बाजूला (जन्मवर्षानुसार) • इतर कुटुंबांशी नातेसंबंध',
+          modePersonDiagram: 'सदस्य वंशवेल आकृती',
+          modeFamilyBox: 'कुटुंब चौकट वृक्ष',
+          emptySchematicLabel: 'आकृती नमुना (कोणतीही खोटी माहिती जतन केलेली नाही)',
+          relFinderTitle: 'नाते शोधा:',
+          btnFindRelation: 'नाते शोधा',
+          togArrows: 'बाण (▼)',
+          togHearts: 'हृदय (♥)',
+          togBands: 'पिढी पट्टे',
+          btnDownloadSvg: 'डाउनलोड आकृती (SVG)',
+          btnPrintDiagram: 'आकृती प्रिंट करा',
+          btnAddFamily: 'कुटुंब जोडा',
+          emptyTreeTitle: 'वंशावळ अद्याप रिकामी आहे',
+          emptyTreeDesc: 'कोणतीही खोटी किंवा नमुना माहिती यात भरलेली नाही. कृपया आपल्या चन्ने कुटुंबातील सर्वात ज्येष्ठ पूर्वजांपासून किंवा आपल्या स्वतःच्या कुटुंबापासून पहिली अस्सल नोंद सुरू करा.',
+          btnAddFirstFamily: 'पहिले कुटुंब जोडा',
+          addFamilyHeading: 'नवीन कुटुंब / पूर्वज जोडा',
+          addFamilySub: 'एक कुटुंब एका चौकटीत नोंदवा • जन्माने, लग्नाने, दत्तक किंवा इतर कारणाने चन्ने परिवारातील सदस्य',
+          btnCancelEdit: 'रद्द करा',
+          dupWarningTitle: 'हा पूर्वज / कुटुंब वंशावळीत आधीच असू शकते!',
+          dupWarningDesc: "जर हे तेच पूर्वज असतील, तर नवीन डुप्लिकेट न बनवता थेट त्यांना 'पालक / पूर्वज कुटुंब' म्हणून जोडा:",
+          labelHeadName: 'कुटुंबप्रमुखाचे नाव (Head Member) *',
+          labelBoxTitle: 'कुटुंब चौकटीचे शीर्षक (ऐच्छिक)',
+          labelParentFamily: 'पालक / पूर्वज कुटुंब (Parent Ancestor Family)',
+          labelCitySelect: 'सध्याचे गाव / शहर *',
+          btnLocate: 'शोधा',
+          labelFamilyPhoto: 'संपूर्ण कुटुंबाचा एकत्रित फोटो (Family Altogether Photo)',
+          labelPrivacy: 'गोपनीयता (Privacy Setting)',
+          privPublic: '🌐 सर्वांसाठी खुले (सत्यापित सदस्यांना सर्व माहिती दिसेल)',
+          privHeadOnly: '🔒 खाजगी (फक्त कुटुंबप्रमुखाचे नाव दिसेल, इतर माहिती लपवली जाईल)',
+          privHidden: '🙈 पूर्णपणे लपवा (फक्त तुम्हाला आणि संस्थापकांना दिसेल)',
+          labelHideMap: 'नकाशावरून हे कुटुंब लपवा (Hide from Map)',
+          interFamTitle: '🔗 इतर कुटुंबांशी असलेले नाते (Inter-Family Relations)',
+          interFamSub: 'या कुटुंबाचे वंशावळीतील इतर कोणत्याही कुटुंबाशी नाते असल्यास येथे जोडा.',
+          btnAddInterFam: 'दुसऱ्या कुटुंबाशी नाते जोडा',
+          membersSectionTitle: '👥 कुटुंबातील सदस्य (पूर्वज व वर्तमान सदस्य)',
+          membersSectionSub: 'प्रत्येक सदस्य जन्माने, लग्नाने, दत्तक किंवा इतर कारणाने चन्ने परिवारातील नोंदवा.',
+          btnAddMember: 'सदस्य जोडा',
+          btnClear: 'साफ करा',
+          btnSaveFamily: 'कुटुंब जतन करा',
+          mapHeading: 'नातेवाईक नकाशा व शोध',
+          mapSubheading: 'दूरवर किंवा जवळ राहणारे चन्ने नातेवाईक शोधा. नातेसंबंध व संपर्क पाहण्यासाठी समोरील कुटुंबाची परवानगी आवश्यक आहे.',
+          mergeHeading: 'समान पूर्वज एकत्र करा (Merge Common Ancestors)',
+          mergeDesc: 'जर दूरवर राहणाऱ्या दोन नातेवाईकांनी एकाच पूर्वजाची नोंद वेगवेगळी केली असेल, तर येथे त्या दोन नोंदी एकत्र करून एकच पूर्वज चौकट बनवता येते.',
+          mergeKeepLabel: '१. मुख्य पूर्वज चौकट (ठेवायची नोंद)',
+          mergeDupLabel: '२. डुप्लिकेट पूर्वज चौकट (एकत्र करून काढायची नोंद)',
+          btnMergeNow: 'दोन्ही पूर्वज एकत्र करा',
+          approvalsUsersHeading: 'नवीन कुटुंब नोंदणी मंजुरी (Anti-Fraud Verification)',
+          approvalsUsersSub: 'फक्त खऱ्या चन्ने कुटुंबातील नातेवाईकांनाच मंजुरी द्या.',
+          approvalsRelHeading: 'नातेसंबंध पाहण्याच्या परवानगीच्या विनंत्या',
+          approvalsRelSub: 'इतर नातेवाईकांनी तुमच्या कुटुंबाशी असलेले नाते पाहण्यासाठी पाठवलेल्या विनंत्या.',
+          printHeading: 'निवडक प्रिंट (Selective Print)',
+          printSub: 'तुम्हाला हवी ती कुटुंबे आणि माहिती निवडून स्वच्छ वंशावळ प्रिंट करा.',
+          btnJsonBackupShort: 'JSON बॅकअप',
+          btnPrintNow: 'प्रिंट करा',
+          printSelAll: 'सर्व खुली कुटुंबे',
+          printSelMine: 'माझी शाखा व पूर्वज',
+          printSelNone: 'सर्व काढा',
+          optFamPhoto: 'एकत्रित कुटुंब फोटो',
+          optIndPhoto: 'वैयक्तिक फोटो',
+          optContact: 'संपर्क व पत्ता',
+          optDates: 'जन्म / मृत्यू दिनांक',
+          optCareer: 'शिक्षण / व्यवसाय / पद',
+          optInterFam: 'इतर कुटुंबांशी नाते',
+          backupTitle: 'डेटा बॅकअप आणि पुनर्संचयित (JSON Backup & Restore)',
+          backupSub: 'तुमच्या संपूर्ण वंशावळीची व फोटोची सुरक्षित ऑफलाइन प्रत जतन करा किंवा परत आणा.',
+          backupReminderText: 'तुम्ही गेल्या ३० दिवसांत बॅकअप घेतलेला नाही. सुरक्षिततेसाठी कृपया आजच JSON बॅकअप डाउनलोड करा.',
+          statFamLabel: 'कुटुंबे',
+          statMemLabel: 'सदस्य',
+          statPhotoLabel: 'फोटो',
+          statSizeLabel: 'अंदाजे आकार',
+          btnDownloadBackup: 'JSON बॅकअप डाउनलोड करा',
+          restoreTitle: 'बॅकअपमधून रिस्टोअर करा (फक्त संस्थापकांसाठी)',
+          modeAddMissing: 'फक्त नवीन/नसलेल्या नोंदी जोडा',
+          modeUpsert: 'जुने ID अपडेट करा व नवीन जोडा',
+          btnStartRestore: 'रिस्टोअर सुरू करा'
+        },
+        en: {
+          appTitle: 'Channe Vanshavali',
+          appSubtitle: 'चन्ने वंशावळ • Our Roots, Our Pride',
+          purposeBanner: 'Channe Family App is solely meant to keep a record of our relatives — whether living nearby or far away — and to pass on our family information and heritage to our next generation.',
+          localModeBannerText: 'Local Preview Mode — data saves in this browser. Add Firebase config in index.html for online multi-device sync.',
+          btnLocalSwitch: 'Switch / Logout',
+          btnLocalQuickFounder: '⚡ Local Mode: Quick Start as Root Founder',
+          loadingMsg: 'Loading Channe Family Tree...',
+          tabTree: 'Family Tree',
+          tabAdd: 'Add Family',
+          tabMap: 'Relatives Map',
+          tabMerge: 'Merge Ancestors',
+          tabApprovals: 'Approvals & Requests',
+          tabPrint: 'Selective Print',
+          tabAbout: 'About App',
+          welcomeTitle: 'Welcome to Channe Family Tree App',
+          onboardingSubtitle: 'To prevent fraud and misuse, every new member must be approved by an already confirmed Channe family.',
+          founderNoticeTitle: '🌟 You are the First Member (Root Founder)!',
+          founderNoticeBody: 'The tree is currently empty. Upon registration, you will automatically be verified as the Root Founder so you can add the very first family.',
+          regNameLabel: 'Your Full Name *',
+          regCityLabel: 'Village / City *',
+          regPhoneLabel: 'Phone / Mobile (Optional)',
+          regRefLabel: 'Select a Confirmed Family / Member Who Knows You *',
+          regRefHelp: 'An already confirmed family member will verify and approve your request.',
+          regRelationNoteLabel: 'Your relation to Channe family (brief)',
+          regSubmitBtn: 'Register & Continue',
+          pendingTitle: 'Approval Pending',
+          pendingDesc: 'To protect our family tree from fraudsters, your registration is awaiting approval from an already confirmed Channe family member.',
+          treeHeading: 'Channe Family Tree',
+          treeSubheading: 'One family in one box • Older ancestors on top by birth year • Inter-family links',
+          modePersonDiagram: 'Person Tree Diagram',
+          modeFamilyBox: 'Family Box Tree',
+          emptySchematicLabel: 'Diagram layout preview (no dummy data saved)',
+          relFinderTitle: 'Find Relation:',
+          btnFindRelation: 'Find Relation',
+          togArrows: 'Arrows (▼)',
+          togHearts: 'Hearts (♥)',
+          togBands: 'Gen Bands',
+          btnDownloadSvg: 'Download SVG',
+          btnPrintDiagram: 'Print Diagram',
+          btnAddFamily: 'Add Family',
+          emptyTreeTitle: 'The Family Tree is Empty',
+          emptyTreeDesc: 'No fake or dummy data is pre-filled. Start by adding our oldest known ancestor or your own authentic Channe family.',
+          btnAddFirstFamily: 'Add First Family',
+          addFamilyHeading: 'Add New Family / Ancestor',
+          addFamilySub: 'One family per box • Members by birth, marriage, adopted, or other reason',
+          btnCancelEdit: 'Cancel',
+          dupWarningTitle: 'Matching ancestor / family found!',
+          dupWarningDesc: 'If this is the same ancestor, link directly as Parent Family instead of creating a duplicate:',
+          labelHeadName: 'Family Head Name *',
+          labelBoxTitle: 'Family Box Title (Optional)',
+          labelParentFamily: 'Parent / Ancestor Family',
+          labelCitySelect: 'Current Village / City *',
+          btnLocate: 'Locate',
+          labelFamilyPhoto: 'Family Altogether Photo',
+          labelPrivacy: 'Privacy Setting',
+          privPublic: '🌐 Public (Visible to all confirmed Channe members)',
+          privHeadOnly: '🔒 Private (Only Head Member Name visible; details hidden)',
+          privHidden: '🙈 Completely Hidden (Visible only to you and Founder)',
+          labelHideMap: 'Hide this family from Relatives Map',
+          interFamTitle: '🔗 Inter-Family Relations',
+          interFamSub: 'Link this family to any other family in the tree.',
+          btnAddInterFam: 'Link Another Family',
+          membersSectionTitle: '👥 Family Members (Ancestors & Present)',
+          membersSectionSub: 'Record members by birth, marriage, adopted, or other reason.',
+          btnAddMember: 'Add Member',
+          btnClear: 'Clear',
+          btnSaveFamily: 'Save Family',
+          mapHeading: 'Relatives Map & Directory',
+          mapSubheading: 'Find Channe relatives nearby or far away. Permission from the other family is required to reveal the relation path.',
+          mergeHeading: 'Merge Common Ancestors',
+          mergeDesc: 'If two distant relatives independently entered the same ancestor, merge them into one unified box so both branches unite.',
+          mergeKeepLabel: '1. Primary Ancestor Box (Keep)',
+          mergeDupLabel: '2. Duplicate Ancestor Box (Merge & Remove)',
+          btnMergeNow: 'Merge Ancestors',
+          approvalsUsersHeading: 'New Family Registration Approvals',
+          approvalsUsersSub: 'Approve only genuine Channe family relatives.',
+          approvalsRelHeading: 'Relation Reveal Permission Requests',
+          approvalsRelSub: 'Requests from relatives asking permission to view how they are related to your family.',
+          printHeading: 'Selective Print',
+          printSub: 'Select specific families and details to print a clean family tree.',
+          btnJsonBackupShort: 'JSON Backup',
+          btnPrintNow: 'Print Selected',
+          printSelAll: 'All Public Families',
+          printSelMine: 'My Branch & Ancestors',
+          printSelNone: 'Clear All',
+          optFamPhoto: 'Family Group Photo',
+          optIndPhoto: 'Individual Photos',
+          optContact: 'Contact & Address',
+          optDates: 'Birth / Death Dates',
+          optCareer: 'Education / Profession / Org Post',
+          optInterFam: 'Inter-Family Relations',
+          backupTitle: 'Data Backup & Restore (JSON)',
+          backupSub: 'Save a secure offline copy of your entire family tree and photos or restore it later.',
+          backupReminderText: 'You have not downloaded a backup in the last 30 days. Please save a JSON backup today.',
+          statFamLabel: 'Families',
+          statMemLabel: 'Members',
+          statPhotoLabel: 'Photos',
+          statSizeLabel: 'Approx Size',
+          btnDownloadBackup: 'Download JSON Backup',
+          restoreTitle: 'Restore from Backup (Founder Only)',
+          modeAddMissing: 'Add Missing Records Only',
+          modeUpsert: 'Update Matching IDs & Add New',
+          btnStartRestore: 'Start Restore'
+        }
+      };
+
+      const INTRA_RELATIONS = [
+        'कुटुंब प्रमुख / Head', 'पत्नी / Wife', 'पती / Husband',
+        'वडील / Father', 'आई / Mother', 'आजोबा / Grandfather', 'आजी / Grandmother',
+        'मुलगा / Son', 'मुलगी / Daughter', 'भाऊ / Brother', 'बहीण / Sister',
+        'सून / Daughter-in-law', 'जावई / Son-in-law', 'नातू / Grandson', 'नात / Granddaughter',
+        'चुलते / Uncle', 'चुलती / Aunt', 'इतर / Other'
+      ];
+
+      const INTER_FAMILY_RELATIONS = [
+        'वडिलांचे कुटुंब / Parent Family', "मुलाचे कुटुंब / Son's Family",
+        "भावाचे कुटुंब / Brother's Family", "चुलत्यांचे कुटुंब / Uncle's Family",
+        "चुलत भावाचे कुटुंब / Cousin's Family", "आजोबांची शाखा / Grandfather's Branch",
+        "मुलीचे सासर / Daughter's In-Laws", "बहिणीचे सासर / Sister's In-Laws",
+        "मामाचे कुटुंब / Maternal Uncle's Family", 'इतर नाते / Custom Relation'
+      ];
+
+      const BRANCH_COLORS = ['#2563EB', '#0D9488', '#D97706', '#16A34A', '#7C3AED', '#7A1C1C', '#DB2777', '#0284C7'];
+
+      const PRESET_COORDS = {
+        'basmat': [19.3292, 77.1574], 'बसमत': [19.3292, 77.1574],
+        'hingoli': [19.7173, 77.1494], 'हिंगोली': [19.7173, 77.1494],
+        'mahagaon': [19.6335, 77.7824], 'महागाव': [19.6335, 77.7824],
+        'kalamnuri': [19.6743, 77.3266], 'कळमनुरी': [19.6743, 77.3266],
+        'aundha nagnath': [19.5205, 77.0394], 'औंढा नागनाथ': [19.5205, 77.0394],
+        'sengaon': [19.8051, 76.9061], 'सेनगाव': [19.8051, 76.9061],
+        'purna': [19.1773, 77.0315], 'पूर्णा': [19.1773, 77.0315],
+        'parbhani': [19.2608, 76.7748], 'परभणी': [19.2608, 76.7748],
+        'jintur': [19.6152, 76.6852], 'जिंतूर': [19.6152, 76.6852],
+        'nanded': [19.1383, 77.3210], 'नांदेड': [19.1383, 77.3210],
+        'jalna': [19.8347, 75.8816], 'जालना': [19.8347, 75.8816],
+        'beed': [18.9891, 75.7601], 'बीड': [18.9891, 75.7601],
+        'washim': [20.1119, 77.1313], 'वाशिम': [20.1119, 77.1313],
+        'akola': [20.7002, 77.0082], 'अकोला': [20.7002, 77.0082],
+        'yavatmal': [20.3888, 78.1204], 'यवतमाळ': [20.3888, 78.1204],
+        'pune': [18.5204, 73.8567], 'पुणे': [18.5204, 73.8567],
+        'mumbai': [19.0760, 72.8777], 'मुंबई': [19.0760, 72.8777],
+        'chhatrapati sambhajinagar': [19.8762, 75.3433], 'छत्रपती संभाजीनगर': [19.8762, 75.3433],
+        'aurangabad': [19.8762, 75.3433],
+        'nagpur': [21.1458, 79.0882], 'नागपूर': [21.1458, 79.0882],
+        'nashik': [19.9975, 73.7898], 'नाशिक': [19.9975, 73.7898],
+        'latur': [18.4088, 76.5604], 'लातूर': [18.4088, 76.5604],
+        'solapur': [17.6599, 75.9064], 'सोलापूर': [17.6599, 75.9064],
+        'kolhapur': [16.7050, 74.2433], 'कोल्हापूर': [16.7050, 74.2433],
+        'amravati': [20.9320, 77.7523], 'अमरावती': [20.9320, 77.7523],
+        'hyderabad': [17.3850, 78.4867], 'हैदराबाद': [17.3850, 78.4867],
+        'bengaluru': [12.9716, 77.5946], 'बेंगळुरू': [12.9716, 77.5946],
+        'new delhi': [28.6139, 77.2090], 'delhi': [28.6139, 77.2090], 'दिल्ली': [28.6139, 77.2090]
+      };
+
+      // ======================================================================
+      // 4. APPLICATION STATE (STRICTLY EMPTY INITIALLY - ZERO DUMMY DATA)
+      // ======================================================================
+      let currentLang = 'mr';
+      let storageMode = 'connecting'; // 'connecting' | 'firestore' | 'local'
+      let db = null;
+      let fsMod = null;
+      let currentUser = null;
+      let currentUserProfile = null;
+      let allUsers = [];
+      let allFamilies = [];
+      let allRelationRequests = [];
+      let selectedPrintIds = new Set();
+      let currentFamilyPhotoData = '';
+      let treeZoom = 1;
+      let treeViewMode = 'diagram';
+      let diagramZoom = 1;
+      let currentDiagramData = null;
+      let highlightedMemberIds = new Set();
+      let highlightedEdgeKeys = new Set();
+      let leafletMap = null;
+      let leafletMarkers = [];
+      let pendingRestoreData = null;
+
+      // ======================================================================
+      // 5. LIVE SYNC STATUS BADGE HELPER
+      // ======================================================================
+      function updateSyncBadge() {
+        const badge = document.getElementById('syncStatusBadge');
+        const dot = document.getElementById('syncStatusDot');
+        const txt = document.getElementById('syncStatusText');
+        if (!badge || !dot || !txt) return;
+
+        if (storageMode === 'firestore') {
+          badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-600/30 border border-emerald-400/50 text-[11px] font-bold text-emerald-100';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          txt.textContent = currentLang === 'mr' ? 'ऑनलाइन (Firebase)' : 'Online (Firebase)';
+        } else if (storageMode === 'local') {
+          badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/25 border border-amber-300/50 text-[11px] font-bold text-amber-100';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-300';
+          txt.textContent = currentLang === 'mr' ? 'लोकल मोड' : 'Local Mode';
+        } else {
+          badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-100';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+          txt.textContent = currentLang === 'mr' ? 'जोडत आहे...' : 'Connecting...';
+        }
+      }
+
+      // ======================================================================
+      // 6. UNIFIED DATA LAYER (Firestore + Automatic localStorage Fallback)
+      // ======================================================================
+      function readLocalState() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STORE_KEY);
+          if (!raw) return { currentUid: 'local_user_1', users: [], families: [], relationRequests: [] };
+          const parsed = JSON.parse(raw);
+          return {
+            currentUid: parsed.currentUid || 'local_user_1',
+            users: Array.isArray(parsed.users) ? parsed.users : [],
+            families: Array.isArray(parsed.families) ? parsed.families : [],
+            relationRequests: Array.isArray(parsed.relationRequests) ? parsed.relationRequests : []
+          };
+        } catch (e) {
+          return { currentUid: 'local_user_1', users: [], families: [], relationRequests: [] };
+        }
+      }
+
+      function writeLocalState() {
+        try {
+          localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify({
+            currentUid: currentUser ? currentUser.uid : 'local_user_1',
+            users: allUsers,
+            families: allFamilies,
+            relationRequests: allRelationRequests
+          }));
+        } catch (e) {
+          showToast(
+            currentLang === 'mr'
+              ? 'ब्राउझर स्टोरेज पूर्ण भरले आहे. मोठे फोटो काढा किंवा JSON बॅकअप डाउनलोड करा.'
+              : 'Local storage full. Remove large photos or download JSON backup.',
+            'error'
+          );
+        }
+      }
+
+      function activateLocalMode() {
+        storageMode = 'local';
+        updateSyncBadge();
+        const st = readLocalState();
+        currentUser = { uid: st.currentUid };
+        allUsers = st.users;
+        allFamilies = st.families;
+        allRelationRequests = st.relationRequests;
+        currentUserProfile = allUsers.find(u => u.uid === currentUser.uid) || null;
+        const banner = document.getElementById('localModeBanner');
+        if (banner) banner.classList.remove('hidden');
+        const quickBtn = document.getElementById('localQuickTestWrap');
+        if (quickBtn) quickBtn.classList.remove('hidden');
+        updateAuthUI();
+      }
+
+      async function saveUserDoc(uid, data) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), data);
+        } else {
+          const idx = allUsers.findIndex(u => u.uid === uid || u.id === uid);
+          const rec = { id: uid, uid, ...data };
+          if (idx >= 0) allUsers[idx] = { ...allUsers[idx], ...rec };
+          else allUsers.push(rec);
+          currentUserProfile = allUsers.find(u => u.uid === currentUser.uid) || null;
+          writeLocalState();
+          updateAuthUI();
+        }
+      }
+
+      async function updateUserDoc(uid, patch) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          await fsMod.updateDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), patch);
+        } else {
+          allUsers = allUsers.map(u => (u.uid === uid || u.id === uid) ? { ...u, ...patch } : u);
+          currentUserProfile = allUsers.find(u => u.uid === currentUser.uid) || null;
+          writeLocalState();
+          renderLiveUpdateSafe();
+        }
+      }
+
+      async function addFamilyDoc(payload, explicitId) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          if (explicitId) {
+            await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'families', explicitId), payload);
+          } else {
+            await fsMod.addDoc(fsMod.collection(db, 'artifacts', appId, 'public', 'data', 'families'), payload);
+          }
+        } else {
+          const id = explicitId || ('fam_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+          allFamilies.push({ id, ...payload });
+          writeLocalState();
+          renderAllViews();
+        }
+      }
+
+      async function updateFamilyDoc(id, patch) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          await fsMod.updateDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'families', id), patch);
+        } else {
+          allFamilies = allFamilies.map(f => f.id === id ? { ...f, ...patch } : f);
+          writeLocalState();
+          renderLiveUpdateSafe();
+        }
+      }
+
+      async function deleteFamilyDoc(id) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          await fsMod.deleteDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'families', id));
+        } else {
+          allFamilies = allFamilies.filter(f => f.id !== id);
+          writeLocalState();
+          renderLiveUpdateSafe();
+        }
+      }
+
+      async function addRelReqDoc(payload, explicitId) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          if (explicitId) {
+            await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'relationRequests', explicitId), payload);
+          } else {
+            await fsMod.addDoc(fsMod.collection(db, 'artifacts', appId, 'public', 'data', 'relationRequests'), payload);
+          }
+        } else {
+          const id = explicitId || ('req_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+          allRelationRequests.push({ id, ...payload });
+          writeLocalState();
+          renderLiveUpdateSafe();
+        }
+      }
+
+      async function updateRelReqDoc(id, patch) {
+        if (storageMode === 'firestore' && db && fsMod) {
+          await fsMod.updateDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'relationRequests', id), patch);
+        } else {
+          allRelationRequests = allRelationRequests.map(r => r.id === id ? { ...r, ...patch } : r);
+          writeLocalState();
+          renderLiveUpdateSafe();
+        }
+      }
+
+      // Dynamic Firebase Initialization with 12-second timeout & automatic localStorage fallback
+      async function initFirebase() {
+        storageMode = 'connecting';
+        updateSyncBadge();
+
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          activateLocalMode();
+          return;
+        }
+        try {
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Firebase connection timeout (12s)')), 12000)
+          );
+          const bootPromise = (async () => {
+            const appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+            const authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+            fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+            const app = appMod.initializeApp(firebaseConfig);
+            const auth = authMod.getAuth(app);
+            db = fsMod.getFirestore(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              const cred = await authMod.signInWithCustomToken(auth, __initial_auth_token);
+              currentUser = cred.user;
+            } else {
+              const cred = await authMod.signInAnonymously(auth);
+              currentUser = cred.user;
+            }
+          })();
+
+          await Promise.race([bootPromise, timeoutPromise]);
+          storageMode = 'firestore';
+          updateSyncBadge();
+          const localBanner = document.getElementById('localModeBanner');
+          if (localBanner) localBanner.classList.add('hidden');
+          setupFirestoreListeners();
+        } catch (err) {
+          console.warn('Switching to Local Preview Mode:', err);
+          activateLocalMode();
+        }
+      }
+
+      function setupFirestoreListeners() {
+        let usersLoaded = false;
+        let familiesLoaded = false;
+        const col = (name) => fsMod.collection(db, 'artifacts', appId, 'public', 'data', name);
+
+        fsMod.onSnapshot(col('users'), (snap) => {
+          allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          currentUserProfile = allUsers.find(u => u.uid === currentUser.uid) || null;
+          usersLoaded = true;
+          if (usersLoaded && familiesLoaded) updateAuthUI();
+        }, (err) => {
+          console.error('Users listener failed, falling back:', err);
+          activateLocalMode();
+        });
+
+        fsMod.onSnapshot(col('families'), (snap) => {
+          allFamilies = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          familiesLoaded = true;
+          if (usersLoaded && familiesLoaded) updateAuthUI();
+        }, (err) => console.error('Families listener error:', err));
+
+        fsMod.onSnapshot(col('relationRequests'), (snap) => {
+          allRelationRequests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (currentUserProfile && currentUserProfile.status === 'approved') {
+            renderApprovals();
+            if (leafletMap) renderMapAndDirectory();
+          }
+        }, (err) => console.error('RelationRequests error:', err));
+      }
+
+      // ======================================================================
+      // 7. HELPERS: I18N, ESCAPE, TOAST, CONFIRM, IMAGE COMPRESSION
+      // ======================================================================
+      function t(key) {
+        return (I18N[currentLang] && I18N[currentLang][key]) || I18N.mr[key] || key;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function applyTranslations() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (I18N[currentLang] && I18N[currentLang][key]) {
+            el.textContent = I18N[currentLang][key];
+          }
+        });
+        updateSyncBadge();
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const colors = {
+          success: 'bg-emerald-800 text-white border-emerald-500',
+          error: 'bg-red-800 text-white border-red-500',
+          info: 'bg-maroon-900 text-amber-100 border-amber-500'
+        };
+        const div = document.createElement('div');
+        div.className = 'px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold ' + (colors[type] || colors.info);
+        div.textContent = msg;
+        container.appendChild(div);
+        setTimeout(() => div.remove(), 4500);
+      }
+
+      function customConfirm(title, message) {
+        return new Promise(resolve => {
+          const modal = document.getElementById('customConfirmModal');
+          document.getElementById('confirmModalTitle').textContent = title;
+          document.getElementById('confirmModalMessage').textContent = message;
+          modal.classList.remove('hidden');
+          const done = (val) => { modal.classList.add('hidden'); resolve(val); };
+          document.getElementById('confirmOkBtn').onclick = () => done(true);
+          document.getElementById('confirmCancelBtn').onclick = () => done(false);
+        });
+      }
+
+      function compressImage(file, maxSize = 360, quality = 0.68) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              let w = img.width, h = img.height;
+              if (w > h && w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; }
+              else if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
+              const canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function canViewFullFamily(fam) {
+        if (!fam) return false;
+        if (fam.privacy === 'completely_hidden') {
+          return currentUser && (fam.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder'));
+        }
+        if (fam.privacy !== 'private_head_only') return true;
+        return currentUser && (fam.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder'));
+      }
+
+      function getGoogleMapsHref(m, fallbackCity = '') {
+        if (m && m.googleMapsUrl) return m.googleMapsUrl;
+        if (m && m.lat && m.lng) return 'https://www.google.com/maps/search/?api=1&query=' + m.lat + ',' + m.lng;
+        const q = (m && m.address) || fallbackCity;
+        return q ? ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q)) : '';
+      }
+
+      function cleanPhoneForWhatsApp(phone) {
+        const digits = String(phone || '').replace(/[^\d]/g, '');
+        return digits.length === 10 ? ('91' + digits) : digits;
+      }
+
+      // ======================================================================
+      // 8. AUTH UI, TAB PRESERVATION & REGISTRATION
+      // ======================================================================
+      function renderLiveUpdateSafe() {
+        const activeTab = document.querySelector('.tab-section:not(.hidden)');
+        if (activeTab && activeTab.id === 'tab-add') {
+          // Preserve in-progress form entries while updating dropdowns & badges
+          populateParentDropdown();
+          renderApprovals();
+          renderBackupStats();
+          return;
+        }
+        renderAllViews();
+      }
+
+      function updateAuthUI() {
+        document.getElementById('loadingScreen').classList.add('hidden');
+        const approvedUsers = allUsers.filter(u => u.status === 'approved');
+
+        if (!currentUserProfile) {
+          document.getElementById('onboardingScreen').classList.remove('hidden');
+          document.getElementById('pendingScreen').classList.add('hidden');
+          document.getElementById('mainNav').classList.add('hidden');
+          document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+
+          if (approvedUsers.length === 0) {
+            document.getElementById('founderNoticeBanner').classList.remove('hidden');
+            document.getElementById('referenceFamilyContainer').classList.add('hidden');
+          } else {
+            document.getElementById('founderNoticeBanner').classList.add('hidden');
+            document.getElementById('referenceFamilyContainer').classList.remove('hidden');
+            document.getElementById('regRefSelect').innerHTML = approvedUsers
+              .map(u => `<option value="${escapeHtml(u.uid)}">${escapeHtml(u.name)} (${escapeHtml(u.city || '')})</option>`)
+              .join('');
+          }
+          return;
+        }
+
+        document.getElementById('onboardingScreen').classList.add('hidden');
+        document.getElementById('userStatusBadge').classList.remove('hidden');
+        document.getElementById('headerUserName').textContent = currentUserProfile.name + (currentUserProfile.role === 'founder' ? ' ★' : '');
+
+        if (currentUserProfile.status !== 'approved') {
+          document.getElementById('pendingScreen').classList.remove('hidden');
+          document.getElementById('mainNav').classList.add('hidden');
+          document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+          document.getElementById('pendingUserName').textContent = currentUserProfile.name;
+          document.getElementById('pendingUserCity').textContent = currentUserProfile.city || '-';
+          document.getElementById('pendingUserStatus').textContent =
+            currentUserProfile.status === 'rejected'
+              ? (currentLang === 'mr' ? 'नाकारले गेले (Rejected)' : 'Rejected')
+              : (currentLang === 'mr' ? 'मंजुरी प्रलंबित (Pending)' : 'Pending Approval');
+          return;
+        }
+
+        document.getElementById('pendingScreen').classList.add('hidden');
+        document.getElementById('mainNav').classList.remove('hidden');
+
+        const activeTab = document.querySelector('.tab-section:not(.hidden)');
+        if (!activeTab) window.switchTab('tree');
+        else renderLiveUpdateSafe();
+      }
+
+      window.quickLocalFounderStart = async function () {
+        if (storageMode !== 'local') return;
+        const approved = allUsers.filter(u => u.status === 'approved');
+        await saveUserDoc(currentUser.uid, {
+          uid: currentUser.uid,
+          name: 'संस्थापक (Founder)',
+          city: 'Basmat, Maharashtra',
+          contact: '',
+          relationNote: 'Root Founder',
+          role: approved.length === 0 ? 'founder' : 'member',
+          status: 'approved',
+          createdAt: Date.now()
+        });
+        showToast(currentLang === 'mr' ? 'संस्थापक म्हणून लॉगिन झाले!' : 'Signed in as Founder!', 'success');
+      };
+
+      window.localSwitchUserDialog = function () {
+        if (storageMode !== 'local') return;
+        const newUid = 'local_user_' + Date.now().toString(36);
+        currentUser = { uid: newUid };
+        currentUserProfile = null;
+        writeLocalState();
+        updateAuthUI();
+        showToast(currentLang === 'mr' ? 'नवीन स्थानिक खाते सुरू केले.' : 'Switched to a new local account.', 'info');
+      };
+
+      // ======================================================================
+      // 9. TAB SWITCHING & LANGUAGE
+      // ======================================================================
+      window.toggleLanguage = function () {
+        currentLang = currentLang === 'mr' ? 'en' : 'mr';
+        document.getElementById('langToggleLabel').textContent = currentLang === 'mr' ? 'English' : 'मराठी';
+        applyTranslations();
+        renderLiveUpdateSafe();
+      };
+
+      window.switchTab = function (tabName) {
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+        const target = document.getElementById('tab-' + tabName);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          if (btn.getAttribute('data-tab') === tabName) {
+            btn.classList.add('bg-amber-500', 'text-maroon-900', 'shadow');
+            btn.classList.remove('text-amber-100', 'hover:bg-white/10');
+          } else {
+            btn.classList.remove('bg-amber-500', 'text-maroon-900', 'shadow');
+            btn.classList.add('text-amber-100', 'hover:bg-white/10');
+          }
+        });
+
+        if (tabName === 'tree') renderTree();
+        if (tabName === 'add') {
+          populateParentDropdown();
+          if (document.getElementById('membersListContainer').children.length === 0) window.addMemberRow();
+        }
+        if (tabName === 'map') {
+          setTimeout(() => { initLeafletMap(); renderMapAndDirectory(); }, 100);
+        }
+        if (tabName === 'merge') populateMergeDropdowns();
+        if (tabName === 'approvals') renderApprovals();
+        if (tabName === 'print') renderPrintControls();
+        if (tabName === 'about') renderBackupStats();
+      };
+
+      function renderAllViews() {
+        renderTree();
+        populateParentDropdown();
+        populateMergeDropdowns();
+        renderApprovals();
+        renderPrintControls();
+        renderBackupStats();
+        if (leafletMap) renderMapAndDirectory();
+      }
+
+      window.setTreeViewMode = function (mode) {
+        treeViewMode = mode;
+        const btnDiag = document.getElementById('btnViewDiagram');
+        const btnBox = document.getElementById('btnViewBox');
+        if (mode === 'diagram') {
+          btnDiag.classList.add('bg-maroon-800', 'text-white', 'shadow');
+          btnDiag.classList.remove('text-maroon-900', 'hover:bg-amber-200');
+          btnBox.classList.remove('bg-maroon-800', 'text-white', 'shadow');
+          btnBox.classList.add('text-maroon-900', 'hover:bg-amber-200');
+        } else {
+          btnBox.classList.add('bg-maroon-800', 'text-white', 'shadow');
+          btnBox.classList.remove('text-maroon-900', 'hover:bg-amber-200');
+          btnDiag.classList.remove('bg-maroon-800', 'text-white', 'shadow');
+          btnDiag.classList.add('text-maroon-900', 'hover:bg-amber-200');
+        }
+        renderTree();
+      };
+
+      // ======================================================================
+      // 10. FAMILY FORM, INTER-FAMILY LINKS & MEMBER ROWS
+      // ======================================================================
+      function populateParentDropdown() {
+        const sel = document.getElementById('famParentId');
+        if (!sel) return;
+        const prev = sel.value;
+        const editId = document.getElementById('editFamilyId').value;
+        const sorted = [...allFamilies].sort((a, b) => (a.earliestBirthYear || 9999) - (b.earliestBirthYear || 9999));
+        sel.innerHTML = `<option value="">-- ${currentLang === 'mr' ? 'मूळ पूर्वज (Root Ancestor / सर्वात वर)' : 'Root Ancestor (Top Level)'} --</option>` +
+          sorted.filter(f => f.id !== editId).map(f =>
+            `<option value="${f.id}">${escapeHtml(f.headName)} ${f.city ? '(' + escapeHtml(f.city) + ')' : ''}</option>`
+          ).join('');
+        if (prev) sel.value = prev;
+      }
+
+      window.checkDuplicateAncestors = function () {
+        const val = document.getElementById('famHeadName').value.trim().toLowerCase();
+        const editId = document.getElementById('editFamilyId').value;
+        const box = document.getElementById('duplicateWarningBox');
+        const list = document.getElementById('duplicateSuggestionsList');
+        if (val.length < 3 || editId) { box.classList.add('hidden'); return; }
+        const matches = allFamilies.filter(f => (f.headName || '').toLowerCase().includes(val));
+        if (matches.length === 0) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        list.innerHTML = matches.map(m =>
+          `<button type="button" onclick="linkToExistingParent('${m.id}')" class="px-3 py-1.5 rounded-lg bg-amber-200 hover:bg-amber-300 text-maroon-900 text-xs font-bold border border-amber-400">🔗 ${escapeHtml(m.headName)} (${escapeHtml(m.city || '-')})</button>`
+        ).join('');
+      };
+
+      window.linkToExistingParent = function (parentId) {
+        document.getElementById('famParentId').value = parentId;
+        document.getElementById('duplicateWarningBox').classList.add('hidden');
+        showToast(currentLang === 'mr' ? 'पालक पूर्वज म्हणून जोडले!' : 'Linked as Parent Ancestor!', 'success');
+      };
+
+      window.lookupCityCoords = async function () {
+        const cityInput = document.getElementById('famCity').value.trim();
+        const statusEl = document.getElementById('coordStatusText');
+        if (!cityInput) return;
+        const lower = cityInput.toLowerCase().split(',')[0].trim();
+        if (PRESET_COORDS[lower]) {
+          const [lat, lng] = PRESET_COORDS[lower];
+          document.getElementById('famLat').value = lat;
+          document.getElementById('famLng').value = lng;
+          statusEl.textContent = '✓ ' + lat.toFixed(3) + ', ' + lng.toFixed(3);
+          return;
+        }
+        statusEl.textContent = currentLang === 'mr' ? 'स्थान शोधत आहे...' : 'Searching...';
+        try {
+          const res = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(cityInput));
+          const data = await res.json();
+          if (data && data.features && data.features.length > 0) {
+            const [lng, lat] = data.features[0].geometry.coordinates;
+            document.getElementById('famLat').value = lat;
+            document.getElementById('famLng').value = lng;
+            statusEl.textContent = '✓ ' + lat.toFixed(3) + ', ' + lng.toFixed(3);
+            return;
+          }
+        } catch (e) {}
+        try {
+          const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(cityInput));
+          const data = await res.json();
+          if (data && data.length > 0) {
+            document.getElementById('famLat').value = parseFloat(data[0].lat);
+            document.getElementById('famLng').value = parseFloat(data[0].lon);
+            statusEl.textContent = '✓ ' + parseFloat(data[0].lat).toFixed(3) + ', ' + parseFloat(data[0].lon).toFixed(3);
+            return;
+          }
+        } catch (e) {}
+        statusEl.textContent = currentLang === 'mr' ? 'स्थान सापडले नाही' : 'Coordinates not found';
+      };
+
+      window.handleFamilyPhotoUpload = async function (event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        try {
+          currentFamilyPhotoData = await compressImage(file, 420, 0.68);
+          document.getElementById('famPhotoPreview').src = currentFamilyPhotoData;
+          document.getElementById('famPhotoPreviewWrap').classList.remove('hidden');
+        } catch {
+          showToast('Photo error', 'error');
+        }
+      };
+
+      window.clearFamilyPhoto = function () {
+        currentFamilyPhotoData = '';
+        document.getElementById('famPhotoInput').value = '';
+        document.getElementById('famPhotoPreviewWrap').classList.add('hidden');
+      };
+
+      window.addInterFamilyRow = function (link = null) {
+        const container = document.getElementById('interFamilyLinksContainer');
+        const editId = document.getElementById('editFamilyId').value;
+        const otherFamilies = allFamilies.filter(f => f.id !== editId);
+        const row = document.createElement('div');
+        row.className = 'inter-fam-row grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-xl bg-amber-50 border border-amber-300 items-center';
+        const opts = otherFamilies.length > 0
+          ? otherFamilies.map(f => `<option value="${f.id}" ${link && link.targetFamilyId === f.id ? 'selected' : ''}>${escapeHtml(f.headName)} (${escapeHtml(f.city || '-')})</option>`).join('')
+          : '<option value="">-- अद्याप इतर कुटुंबे नाहीत --</option>';
+        row.innerHTML = `
+          <div class="sm:col-span-4"><select class="if-target w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs font-semibold"><option value="">-- संबंधित कुटुंब निवडा --</option>${opts}</select></div>
+          <div class="sm:col-span-4"><select class="if-type w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs">${INTER_FAMILY_RELATIONS.map(r => `<option value="${r}" ${link && link.relationType === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          <div class="sm:col-span-3"><input type="text" class="if-note w-full px-3 py-2 rounded-lg border border-amber-300 text-xs" value="${escapeHtml(link ? link.note : '')}" placeholder="टिप" /></div>
+          <div class="sm:col-span-1 text-right"><button type="button" onclick="this.closest('.inter-fam-row').remove()" class="text-xs text-red-700 font-bold">✕</button></div>
+        `;
+        container.appendChild(row);
+      };
+
+      window.refreshIntraFamilyDropdowns = function () {
+        const rows = Array.from(document.querySelectorAll('.member-row'));
+        const names = rows.map(r => r.querySelector('.m-name').value.trim()).filter(Boolean);
+        const externalGroups = allFamilies.filter(f => canViewFullFamily(f)).map(f => {
+          const opts = (f.members || []).map(m =>
+            `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}${m.birthYear ? ' (' + m.birthYear + ')' : ''}</option>`
+          ).join('');
+          return opts ? `<optgroup label="${escapeHtml(f.headName)} (${escapeHtml(f.city || '-')})">${opts}</optgroup>` : '';
+        }).join('');
+        const currentFormOpts = rows.map(r => ({ id: r.dataset.memberId, name: r.querySelector('.m-name').value.trim() })).filter(x => x.name);
+
+        rows.forEach(row => {
+          const sel = row.querySelector('.m-related-to');
+          const curRel = sel.value || row.dataset.relatedTo || '';
+          const ownName = row.querySelector('.m-name').value.trim();
+          sel.innerHTML = `<option value="">-- कोणाशी नाते? (ऐच्छिक) --</option>` +
+            names.filter(n => n !== ownName).map(n => `<option value="${escapeHtml(n)}" ${curRel === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+
+          const ownId = row.dataset.memberId;
+          const formGroup = currentFormOpts.filter(x => x.id !== ownId).map(x => `<option value="${escapeHtml(x.id)}">★ ${escapeHtml(x.name)}</option>`).join('');
+          const fullOpts = `<option value="">-- निवडा (ऐच्छिक) --</option>` +
+            (formGroup ? `<optgroup label="याच कुटुंबातील सदस्य">${formGroup}</optgroup>` : '') +
+            externalGroups;
+
+          ['father', 'mother', 'spouse'].forEach(role => {
+            const rSel = row.querySelector('.m-' + role + '-id');
+            if (!rSel) return;
+            const prev = rSel.value || row.dataset[role + 'Id'] || '';
+            rSel.innerHTML = fullOpts;
+            if (prev) rSel.value = prev;
+          });
+        });
+      };
+
+      window.autoFillYear = function (dobInput) {
+        if (dobInput.value) {
+          const yr = dobInput.value.split('-')[0];
+          const yrInput = dobInput.closest('.member-row').querySelector('.m-birthYear');
+          if (yrInput && !yrInput.value) yrInput.value = yr;
+        }
+      };
+
+      window.handleMemberPhotoUpload = async function (input) {
+        const file = input.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImage(file, 260, 0.65);
+          const row = input.closest('.member-row');
+          row.dataset.photo = dataUrl;
+          const img = row.querySelector('.m-photo-preview');
+          img.src = dataUrl;
+          img.classList.remove('hidden');
+        } catch {
+          showToast('Image upload failed', 'error');
+        }
+      };
+
+      window.getMemberCurrentLocation = function (btn) {
+        if (!navigator.geolocation) { showToast('Geolocation not supported', 'error'); return; }
+        const row = btn.closest('.member-row');
+        btn.textContent = '⏳';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude.toFixed(5);
+            const lng = pos.coords.longitude.toFixed(5);
+            row.querySelector('.m-lat').value = lat;
+            row.querySelector('.m-lng').value = lng;
+            const mapInput = row.querySelector('.m-maplink');
+            if (!mapInput.value) mapInput.value = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+            btn.textContent = '✓ GPS';
+            showToast(currentLang === 'mr' ? 'लोकेशन जतन झाले!' : 'Location captured!', 'success');
+          },
+          () => { btn.textContent = '📍 GPS'; showToast('Location permission denied.', 'error'); }
+        );
+      };
+
+      window.addMemberRow = function (member = null) {
+        const container = document.getElementById('membersListContainer');
+        const card = document.createElement('div');
+        card.className = 'member-row p-4 rounded-2xl bg-amber-50/60 border border-amber-300 space-y-3 relative';
+        const stableId = (member && member.id) || ('m_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+        card.dataset.memberId = stableId;
+        card.dataset.photo = (member && member.photo) || '';
+        card.dataset.relatedTo = (member && member.relatedToMember) || '';
+        card.dataset.fatherId = (member && member.fatherId) || '';
+        card.dataset.motherId = (member && member.motherId) || '';
+        card.dataset.spouseId = (member && member.spouseId) || '';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-amber-200 pb-2">
+            <span class="text-xs font-extrabold text-maroon-800">👤 सदस्य तपशील</span>
+            <button type="button" onclick="this.closest('.member-row').remove(); refreshIntraFamilyDropdowns();" class="text-xs text-red-700 hover:underline font-bold">✕ काढा</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">पूर्ण नाव *</label><input type="text" class="m-name w-full px-3 py-2 rounded-xl border border-amber-300 text-sm" required oninput="refreshIntraFamilyDropdowns()" value="${escapeHtml(member ? member.name : '')}" placeholder="उदा. राजाराम चन्ने" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">चन्ने परिवाराशी पात्रता *</label><select class="m-type w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm">
+              <option value="by_birth" ${member && member.membershipType === 'by_birth' ? 'selected' : ''}>जन्माने चन्ने (By Birth)</option>
+              <option value="by_marriage" ${member && member.membershipType === 'by_marriage' ? 'selected' : ''}>लग्नाने आलेले (By Marriage)</option>
+              <option value="adopted" ${member && member.membershipType === 'adopted' ? 'selected' : ''}>दत्तक (Adopted)</option>
+              <option value="other" ${member && member.membershipType === 'other' ? 'selected' : ''}>इतर कारण (Other)</option>
+            </select></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">कुटुंबप्रमुखाशी नाते</label><select class="m-relation w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm">${INTRA_RELATIONS.map(r => `<option value="${r}" ${member && member.relationInFamily === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/80 p-3 rounded-xl border border-amber-200">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">🔗 कोणाचे नातेवाईक?</label><select class="m-related-to w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs"></select></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">📝 नेमके परस्पर नाते</label><input type="text" class="m-relation-detail w-full px-3 py-1.5 rounded-lg border border-amber-300 text-xs" value="${escapeHtml(member ? member.intraRelationDetail : '')}" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">⚧ लिंग (Gender)</label><select class="m-gender w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs">
+              <option value="">-- निवडा --</option>
+              <option value="male" ${member && member.gender === 'male' ? 'selected' : ''}>पुरुष / Male</option>
+              <option value="female" ${member && member.gender === 'female' ? 'selected' : ''}>स्त्री / Female</option>
+              <option value="other" ${member && member.gender === 'other' ? 'selected' : ''}>इतर / Other</option>
+            </select></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-blue-50/50 p-3 rounded-xl border border-blue-200">
+            <div class="sm:col-span-3 text-[11px] font-bold text-blue-900">🧬 थेट वंशावळ आकृती नाती (अचूक बाण जोडणीसाठी)</div>
+            <div><label class="block text-[10px] font-bold text-gray-700 mb-0.5">वडील (Father)</label><select class="m-father-id w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white text-xs"></select></div>
+            <div><label class="block text-[10px] font-bold text-gray-700 mb-0.5">आई (Mother)</label><select class="m-mother-id w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white text-xs"></select></div>
+            <div><label class="block text-[10px] font-bold text-gray-700 mb-0.5">जोडीदार (Spouse ♥)</label><select class="m-spouse-id w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white text-xs"></select></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-emerald-50/50 p-3 rounded-xl border border-emerald-200">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">📞 संपर्क क्रमांक</label><input type="tel" class="m-phone w-full px-3 py-2 rounded-lg border border-amber-300 text-sm" value="${escapeHtml(member ? member.phone : '')}" placeholder="+91 98XXXXXXXX" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">🏠 संपूर्ण पत्ता</label><input type="text" class="m-address w-full px-3 py-2 rounded-lg border border-amber-300 text-sm" value="${escapeHtml(member ? member.address : '')}" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">📍 गुगल मॅप लिंक</label><div class="flex gap-1.5"><input type="url" class="m-maplink w-full px-2.5 py-2 rounded-lg border border-amber-300 text-xs" value="${escapeHtml(member ? member.googleMapsUrl : '')}" /><button type="button" onclick="getMemberCurrentLocation(this)" class="px-2.5 py-1.5 rounded-lg bg-forest-800 text-white text-[11px] font-bold shrink-0">📍 GPS</button></div><input type="hidden" class="m-lat" value="${member && member.lat ? member.lat : ''}" /><input type="hidden" class="m-lng" value="${member && member.lng ? member.lng : ''}" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">जन्मतारीख</label><input type="date" class="m-dob w-full px-3 py-2 rounded-xl border border-amber-300 text-xs" value="${member && member.dob ? member.dob : ''}" onchange="autoFillYear(this)" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">जन्मवर्ष</label><input type="number" class="m-birthYear w-full px-3 py-2 rounded-xl border border-amber-300 text-sm" value="${member && member.birthYear ? member.birthYear : ''}" /></div>
+            <div class="flex items-center pt-5"><label class="flex items-center gap-2 text-xs font-bold text-maroon-900 cursor-pointer"><input type="checkbox" class="m-deceased rounded" ${member && member.isDeceased ? 'checked' : ''} onchange="this.closest('.member-row').querySelector('.m-dod-wrap').classList.toggle('hidden', !this.checked)" /><span>दिवंगत (Deceased)</span></label></div>
+            <div class="m-dod-wrap ${member && member.isDeceased ? '' : 'hidden'}"><label class="block text-xs font-bold text-maroon-900 mb-1">मृत्यू दिनांक</label><input type="date" class="m-dod w-full px-3 py-2 rounded-xl border border-amber-300 text-xs" value="${member && member.dod ? member.dod : ''}" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">शिक्षण</label><input type="text" class="m-edu w-full px-3 py-2 rounded-xl border border-amber-300 text-sm" value="${escapeHtml(member ? member.education : '')}" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">व्यवसाय / नोकरी</label><input type="text" class="m-prof w-full px-3 py-2 rounded-xl border border-amber-300 text-sm" value="${escapeHtml(member ? member.profession : '')}" /></div>
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">संस्था / पक्ष पद</label><input type="text" class="m-post w-full px-3 py-2 rounded-xl border border-amber-300 text-sm" value="${escapeHtml(member ? member.orgPost : '')}" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div><label class="block text-xs font-bold text-maroon-900 mb-1">वैयक्तिक फोटो</label><input type="file" accept="image/*" class="m-photo-input text-xs w-full" onchange="handleMemberPhotoUpload(this)" /></div>
+            <div class="flex items-center gap-3"><img class="m-photo-preview h-12 w-12 rounded-full object-cover border border-amber-400 ${member && member.photo ? '' : 'hidden'}" src="${member && member.photo ? member.photo : ''}" alt="Member" /><input type="text" class="m-notes w-full px-3 py-2 rounded-xl border border-amber-300 text-xs" value="${escapeHtml(member ? member.notes : '')}" placeholder="इतर टिप" /></div>
+          </div>
+        `;
+        container.appendChild(card);
+        window.refreshIntraFamilyDropdowns();
+      };
+
+      window.resetFamilyForm = function () {
+        document.getElementById('familyForm').reset();
+        document.getElementById('editFamilyId').value = '';
+        document.getElementById('famLat').value = '';
+        document.getElementById('famLng').value = '';
+        document.getElementById('coordStatusText').textContent = '';
+        document.getElementById('duplicateWarningBox').classList.add('hidden');
+        document.getElementById('cancelEditBtn').classList.add('hidden');
+        document.getElementById('familyFormTitle').textContent = t('addFamilyHeading');
+        window.clearFamilyPhoto();
+        document.getElementById('interFamilyLinksContainer').innerHTML = '';
+        document.getElementById('membersListContainer').innerHTML = '';
+        window.addMemberRow();
+      };
+
+      window.editFamily = function (familyId) {
+        const fam = allFamilies.find(f => f.id === familyId);
+        if (!fam) return;
+        window.closeFamilyModal();
+        window.switchTab('add');
+        document.getElementById('editFamilyId').value = fam.id;
+        document.getElementById('familyFormTitle').textContent = currentLang === 'mr' ? 'कुटुंब माहिती संपादित करा' : 'Edit Family Details';
+        document.getElementById('cancelEditBtn').classList.remove('hidden');
+        populateParentDropdown();
+        document.getElementById('famHeadName').value = fam.headName || '';
+        document.getElementById('famBoxTitle').value = fam.boxTitle || '';
+        document.getElementById('famParentId').value = fam.parentFamilyId || '';
+        document.getElementById('famCity').value = fam.city || '';
+        document.getElementById('famLat').value = fam.lat || '';
+        document.getElementById('famLng').value = fam.lng || '';
+        document.getElementById('famPrivacy').value = fam.privacy || 'public';
+        document.getElementById('famHideFromMap').checked = !!fam.hideFromMap;
+        if (fam.familyPhoto) {
+          currentFamilyPhotoData = fam.familyPhoto;
+          document.getElementById('famPhotoPreview').src = fam.familyPhoto;
+          document.getElementById('famPhotoPreviewWrap').classList.remove('hidden');
+        } else window.clearFamilyPhoto();
+
+        document.getElementById('interFamilyLinksContainer').innerHTML = '';
+        (fam.interFamilyRelations || []).forEach(l => window.addInterFamilyRow(l));
+        document.getElementById('membersListContainer').innerHTML = '';
+        if (fam.members && fam.members.length > 0) fam.members.forEach(m => window.addMemberRow(m));
+        else window.addMemberRow();
+        window.refreshIntraFamilyDropdowns();
+      };
+
+      // ======================================================================
+      // 11. PERSON-TO-PERSON GENERATIONAL TREE DIAGRAM
+      // ======================================================================
+      function buildPersonGraph() {
+        const visibleFams = allFamilies.filter(f =>
+          f.privacy !== 'completely_hidden' ||
+          (currentUser && (f.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder')))
+        );
+        const famMap = new Map(visibleFams.map(f => [f.id, f]));
+        const nodes = new Map();
+        const parentEdges = [];
+        const spousePairs = new Map();
+
+        const addParentEdge = (parentId, childId) => {
+          if (!parentId || !childId || parentId === childId) return;
+          if (!nodes.has(parentId) || !nodes.has(childId)) return;
+          if (!parentEdges.some(e => e.parentId === parentId && e.childId === childId)) {
+            parentEdges.push({ parentId, childId });
+          }
+        };
+        const addSpousePair = (a, b) => {
+          if (!a || !b || a === b || !nodes.has(a) || !nodes.has(b)) return;
+          const k = [a, b].sort().join('||');
+          if (!spousePairs.has(k)) spousePairs.set(k, [a, b]);
+        };
+
+        const rootFams = visibleFams.filter(f => !f.parentFamilyId || !famMap.has(f.parentFamilyId));
+        const branchColorByFam = new Map();
+        const branchMeta = [];
+        rootFams.forEach((rf, i) => {
+          const col = BRANCH_COLORS[i % BRANCH_COLORS.length];
+          branchColorByFam.set(rf.id, col);
+          branchMeta.push({ id: rf.id, name: rf.boxTitle || rf.headName, color: col });
+        });
+        const resolveColor = (fam) => {
+          let curr = fam;
+          const seen = new Set();
+          while (curr && !seen.has(curr.id)) {
+            seen.add(curr.id);
+            if (branchColorByFam.has(curr.id)) return branchColorByFam.get(curr.id);
+            curr = curr.parentFamilyId ? famMap.get(curr.parentFamilyId) : null;
+          }
+          return BRANCH_COLORS[0];
+        };
+
+        visibleFams.forEach(fam => {
+          const color = resolveColor(fam);
+          if (!canViewFullFamily(fam)) {
+            const hid = 'head_locked_' + fam.id;
+            nodes.set(hid, {
+              id: hid, famId: fam.id, city: fam.city || '', name: fam.headName,
+              birthYear: fam.earliestBirthYear || null, isDeceased: false, photo: '',
+              isLocked: true, color, gen: 0, x: 0, y: 0, rawMember: null
+            });
+            return;
+          }
+          (fam.members || []).forEach(m => {
+            const id = m.id || ('m_' + fam.id + '_' + m.name);
+            nodes.set(id, {
+              id, famId: fam.id, city: fam.city || '', name: m.name || '',
+              birthYear: parseInt(m.birthYear, 10) || (m.dob ? parseInt(String(m.dob).split('-')[0], 10) : null),
+              dob: m.dob || '', dod: m.dod || '', isDeceased: !!m.isDeceased,
+              photo: m.photo || '', phone: m.phone || '', education: m.education || '',
+              profession: m.profession || '', orgPost: m.orgPost || '',
+              address: m.address || '', googleMapsUrl: m.googleMapsUrl || '',
+              isLocked: false, color, gen: 0, x: 0, y: 0, rawMember: m
+            });
+          });
+        });
+
+        // Explicit links
+        nodes.forEach(n => {
+          const m = n.rawMember;
+          if (!m) return;
+          if (m.fatherId) addParentEdge(m.fatherId, n.id);
+          if (m.motherId) addParentEdge(m.motherId, n.id);
+          if (m.spouseId) addSpousePair(n.id, m.spouseId);
+        });
+
+        // Infer intra-family links if not explicitly set
+        visibleFams.forEach(fam => {
+          if (!canViewFullFamily(fam)) return;
+          const mems = (fam.members || []).filter(m => nodes.has(m.id || ('m_' + fam.id + '_' + m.name)));
+          if (mems.length < 2) return;
+          const nid = m => m.id || ('m_' + fam.id + '_' + m.name);
+          const rel = m => (m.relationInFamily || '').toLowerCase();
+          const head = mems.find(m => rel(m).includes('प्रमुख') || rel(m).includes('head')) || mems[0];
+          const spouse = mems.find(m => (rel(m).includes('पत्नी') || rel(m).includes('wife') || rel(m).includes('पती') || rel(m).includes('husband')) && nid(m) !== nid(head));
+          const parents = mems.filter(m => rel(m).includes('वडील') || rel(m).includes('father') || rel(m).includes('आई') || rel(m).includes('mother'));
+          const children = mems.filter(m => rel(m).includes('मुलगा') || rel(m).includes('son') || rel(m).includes('मुलगी') || rel(m).includes('daughter'));
+          if (head && spouse) addSpousePair(nid(head), nid(spouse));
+          parents.forEach(p => addParentEdge(nid(p), nid(head)));
+          if (parents.length === 2) addSpousePair(nid(parents[0]), nid(parents[1]));
+          children.forEach(c => {
+            if (!parentEdges.some(e => e.childId === nid(c)) && head) {
+              addParentEdge(nid(head), nid(c));
+              if (spouse) addParentEdge(nid(spouse), nid(c));
+            }
+          });
+        });
+
+        // Cross-family parent link
+        visibleFams.forEach(fam => {
+          if (!fam.parentFamilyId || !famMap.has(fam.parentFamilyId)) return;
+          const pFam = famMap.get(fam.parentFamilyId);
+          const getHeadId = (f) => {
+            if (!canViewFullFamily(f)) return 'head_locked_' + f.id;
+            const mems = f.members || [];
+            const h = mems.find(m => (m.relationInFamily || '').includes('प्रमुख') || (m.relationInFamily || '').toLowerCase().includes('head')) || mems[0];
+            return h ? (h.id || ('m_' + f.id + '_' + h.name)) : null;
+          };
+          const ph = getHeadId(pFam), ch = getHeadId(fam);
+          if (ph && ch && !parentEdges.some(e => e.childId === ch)) addParentEdge(ph, ch);
+        });
+
+        // Generation assignment (oldest on top)
+        const years = Array.from(nodes.values()).map(n => n.birthYear).filter(Boolean);
+        const minY = years.length ? Math.min(...years) : 1950;
+        nodes.forEach(n => { n.gen = n.birthYear ? Math.max(0, Math.floor((n.birthYear - minY) / 25)) : 0; });
+
+        const maxPasses = nodes.size + 6;
+        for (let i = 0; i < maxPasses; i++) {
+          let changed = false;
+          parentEdges.forEach(e => {
+            const p = nodes.get(e.parentId), c = nodes.get(e.childId);
+            if (p && c && c.gen < p.gen + 1) { c.gen = p.gen + 1; changed = true; }
+          });
+          spousePairs.forEach(([aId, bId]) => {
+            const a = nodes.get(aId), b = nodes.get(bId);
+            if (a && b && a.gen !== b.gen) {
+              const target = Math.max(a.gen, b.gen);
+              a.gen = target; b.gen = target; changed = true;
+            }
+          });
+          if (!changed) break;
+        }
+
+        const gens = Array.from(nodes.values()).map(n => n.gen);
+        const minGen = gens.length ? Math.min(...gens) : 0;
+        if (minGen > 0) nodes.forEach(n => n.gen -= minGen);
+        const maxGen = gens.length ? (Math.max(...gens) - minGen) : 0;
+
+        const PAD_LEFT = 175, PAD_TOP = 128, ROW_GAP = 165, NODE_GAP_X = 148;
+        const byGen = new Map();
+        nodes.forEach(n => {
+          if (!byGen.has(n.gen)) byGen.set(n.gen, []);
+          byGen.get(n.gen).push(n);
+        });
+
+        let maxRowWidth = 860;
+        for (let g = 0; g <= maxGen; g++) {
+          const list = (byGen.get(g) || []).sort((a, b) => (a.birthYear || 9999) - (b.birthYear || 9999));
+          const placed = new Set();
+          const ordered = [];
+          list.forEach(n => {
+            if (placed.has(n.id)) return;
+            ordered.push(n); placed.add(n.id);
+            spousePairs.forEach(([a, b]) => {
+              if (a === n.id && !placed.has(b) && nodes.get(b) && nodes.get(b).gen === g) { ordered.push(nodes.get(b)); placed.add(b); }
+              else if (b === n.id && !placed.has(a) && nodes.get(a) && nodes.get(a).gen === g) { ordered.push(nodes.get(a)); placed.add(a); }
+            });
+          });
+          ordered.forEach((n, idx) => {
+            n.x = PAD_LEFT + idx * NODE_GAP_X + 70;
+            n.y = PAD_TOP + g * ROW_GAP + 52;
+          });
+          const rowW = PAD_LEFT + ordered.length * NODE_GAP_X + 80;
+          if (rowW > maxRowWidth) maxRowWidth = rowW;
+        }
+
+        return {
+          nodes, parentEdges, spousePairs: Array.from(spousePairs.values()),
+          branchMeta, maxGen, width: Math.max(920, maxRowWidth),
+          height: PAD_TOP + (maxGen + 1) * ROW_GAP + 60, PAD_TOP, ROW_GAP
+        };
+      }
+
+      window.renderPersonDiagram = function () {
+        const stage = document.getElementById('diagramZoomStage');
+        if (!stage) return;
+        const data = buildPersonGraph();
+        currentDiagramData = data;
+        populateRelationFinderDropdowns(data.nodes);
+
+        const q = (document.getElementById('diagramSearchInput') ? document.getElementById('diagramSearchInput').value : '').trim().toLowerCase();
+        const showArrows = !document.getElementById('chkDiagArrows') || document.getElementById('chkDiagArrows').checked;
+        const showHearts = !document.getElementById('chkDiagHearts') || document.getElementById('chkDiagHearts').checked;
+        const showBands = !document.getElementById('chkDiagBands') || document.getElementById('chkDiagBands').checked;
+        const hasHighlight = highlightedMemberIds.size > 0;
+        const currYear = new Date().getFullYear();
+
+        const bandsSvg = showBands ? Array.from({ length: data.maxGen + 1 }, (_, g) => {
+          const y = data.PAD_TOP + g * data.ROW_GAP - 16;
+          const fill = g % 2 === 0 ? '#FDF8F0' : '#FEF3C744';
+          const lbl = g === 0 ? (currentLang === 'mr' ? 'पिढी १ • मूळ पूर्वज' : 'Gen 1 • Ancestors') : (currentLang === 'mr' ? 'पिढी ' + (g + 1) : 'Gen ' + (g + 1));
+          return `<rect x="0" y="${y}" width="${data.width}" height="${data.ROW_GAP - 4}" fill="${fill}" />
+                  <rect x="14" y="${y + 42}" width="136" height="30" rx="15" fill="#7A1C1C" opacity="0.92" />
+                  <text x="82" y="${y + 61}" text-anchor="middle" fill="#FEF3C7" font-size="11" font-weight="bold">${escapeHtml(lbl)}</text>`;
+        }).join('') : '';
+
+        const markersSvg = BRANCH_COLORS.map(col =>
+          `<marker id="arr_${col.replace('#', '')}" markerWidth="9" markerHeight="9" refX="4.5" refY="7.5" orient="auto"><path d="M0.5,1 L4.5,7.5 L8.5,1 Z" fill="${col}" /></marker>`
+        ).join('');
+
+        const heartSvg = showHearts ? data.spousePairs.map(([aId, bId]) => {
+          const a = data.nodes.get(aId), b = data.nodes.get(bId);
+          if (!a || !b) return '';
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          const key = 'sp:' + [aId, bId].sort().join('||');
+          const cls = hasHighlight ? (highlightedEdgeKeys.has(key) ? 'highlighted' : 'dimmed') : '';
+          return `<g class="diagram-edge ${cls}"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${a.color}" stroke-width="2.2" /><circle cx="${mx}" cy="${my}" r="12" fill="#fff" stroke="${a.color}" stroke-width="1.8" /><text x="${mx}" y="${my + 4.5}" text-anchor="middle" font-size="13" fill="#DC2626">♥</text></g>`;
+        }).join('') : '';
+
+        const arrowSvg = showArrows ? data.parentEdges.map(e => {
+          const p = data.nodes.get(e.parentId), c = data.nodes.get(e.childId);
+          if (!p || !c) return '';
+          let sx = p.x, sy = p.y + 38;
+          const couple = data.spousePairs.find(([a, b]) => a === p.id || b === p.id);
+          if (couple) {
+            const pa = data.nodes.get(couple[0]), pb = data.nodes.get(couple[1]);
+            if (pa && pb && pa.gen === pb.gen) { sx = (pa.x + pb.x) / 2; sy = pa.y + 12; }
+          }
+          const ex = c.x, ey = c.y - 40, midY = ey - 32;
+          const key = 'pc:' + e.parentId + '->' + e.childId;
+          const cls = hasHighlight ? (highlightedEdgeKeys.has(key) ? 'highlighted' : 'dimmed') : '';
+          return `<path class="diagram-edge ${cls}" d="M ${sx} ${sy} L ${sx} ${midY} L ${ex} ${midY} L ${ex} ${ey}" fill="none" stroke="${p.color}" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arr_${p.color.replace('#', '')})" />`;
+        }).join('') : '';
+
+        const stripeSvg = data.branchMeta.map((b, i) => {
+          const w = data.width / data.branchMeta.length;
+          return `<rect x="${i * w}" y="${data.height - 10}" width="${w + 1}" height="10" fill="${b.color}" />`;
+        }).join('');
+
+        const legendHtml = data.branchMeta.map(b =>
+          `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold text-amber-50 border border-white/20"><span class="w-2.5 h-2.5 rounded-full" style="background:${b.color}"></span>${escapeHtml(b.name)}</span>`
+        ).join('');
+
+        const nodesHtml = Array.from(data.nodes.values()).map(n => {
+          const searchHit = q && (n.name.toLowerCase().includes(q) || n.city.toLowerCase().includes(q));
+          const cls = hasHighlight
+            ? (highlightedMemberIds.has(n.id) ? 'highlighted' : 'dimmed')
+            : (q ? (searchHit ? 'highlighted' : 'dimmed') : '');
+          const life = n.isLocked ? 'खाजगी' : (n.birthYear ? (n.isDeceased ? n.birthYear + ' – ' + (n.dod ? n.dod.split('-')[0] : 'स्व.') : n.birthYear + ' – ' + (currentLang === 'mr' ? 'सध्या' : 'Present')) : (n.isDeceased ? 'स्व.' : '-'));
+          const isNew = n.birthYear && (currYear - n.birthYear <= 5) && !n.isDeceased;
+          const inner = n.photo
+            ? `<img src="${n.photo}" class="w-full h-full object-cover rounded-full" alt="${escapeHtml(n.name)}" />`
+            : `<div class="w-full h-full rounded-full flex items-center justify-center text-2xl font-extrabold" style="background:${n.color}18;color:${n.color}">${n.isLocked ? '🔒' : escapeHtml((n.name || '?').charAt(0))}</div>`;
+          return `
+            <div onclick="openMemberModal('${escapeHtml(n.id)}')" class="diagram-node ${cls} absolute cursor-pointer flex flex-col items-center text-center select-none" style="left:${n.x}px; top:${n.y}px; transform:translate(-50%,-50%); width:128px;">
+              <div class="node-ring relative w-[72px] h-[72px] rounded-full p-[3px] bg-white shadow-md" style="border: 4px solid ${n.color};">
+                ${inner}
+                ${n.isDeceased ? '<span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[8px] font-extrabold shadow">स्व.</span>' : ''}
+                ${isNew ? '<span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[8px] font-extrabold shadow">नवीन</span>' : ''}
+              </div>
+              <div class="mt-1.5 text-[11px] font-extrabold text-gray-900 leading-tight max-w-[122px] truncate">${n.isDeceased ? 'स्व. ' : ''}${escapeHtml(n.name)}</div>
+              <div class="text-[10px] font-semibold leading-tight" style="color:${n.color}">${escapeHtml(life)}</div>
+            </div>`;
+        }).join('');
+
+        stage.style.width = data.width + 'px';
+        stage.style.height = data.height + 'px';
+        stage.style.transform = 'scale(' + diagramZoom + ')';
+        stage.innerHTML = `
+          <svg width="${data.width}" height="${data.height}" class="absolute inset-0 pointer-events-none"><defs>${markersSvg}</defs>${bandsSvg}${arrowSvg}${heartSvg}${stripeSvg}</svg>
+          <div class="absolute top-3 left-3 z-20 rounded-2xl px-4 py-3 shadow-lg border border-amber-500/40 max-w-sm" style="background: linear-gradient(135deg, #1C1917 0%, #581111 100%);">
+            <div class="flex items-center gap-2.5 text-amber-100">
+              <span class="text-2xl">🌳</span>
+              <div>
+                <div class="font-extrabold font-serif text-base leading-tight">चन्ने वंशावळ</div>
+                <div class="text-[10px] text-amber-300 font-medium">${data.nodes.size} सदस्य • ${data.maxGen + 1} पिढ्या • ${data.branchMeta.length} शाखा</div>
+              </div>
+            </div>
+            ${legendHtml ? `<div class="flex flex-wrap gap-1 mt-2">${legendHtml}</div>` : ''}
+          </div>
+          ${nodesHtml}
+        `;
+      };
+
+      window.zoomDiagram = function (delta) {
+        diagramZoom = Math.min(1.5, Math.max(0.4, +(diagramZoom + delta).toFixed(2)));
+        document.getElementById('diagramZoomStage').style.transform = 'scale(' + diagramZoom + ')';
+        document.getElementById('diagramZoomLabel').textContent = Math.round(diagramZoom * 100) + '%';
+      };
+      window.resetDiagramZoom = function () {
+        diagramZoom = 1;
+        document.getElementById('diagramZoomStage').style.transform = 'scale(1)';
+        document.getElementById('diagramZoomLabel').textContent = '100%';
+      };
+      window.fitDiagramToScreen = function () {
+        if (!currentDiagramData) return;
+        const vp = document.getElementById('diagramCanvasViewport');
+        diagramZoom = +Math.min(1, Math.max(0.4, (vp.clientWidth - 16) / currentDiagramData.width)).toFixed(2);
+        document.getElementById('diagramZoomStage').style.transform = 'scale(' + diagramZoom + ')';
+        document.getElementById('diagramZoomLabel').textContent = Math.round(diagramZoom * 100) + '%';
+      };
+      window.printDiagramOnly = function () {
+        treeViewMode = 'diagram';
+        window.switchTab('tree');
+        setTimeout(() => {
+          document.body.classList.add('print-diagram-mode');
+          const done = () => { document.body.classList.remove('print-diagram-mode'); window.removeEventListener('afterprint', done); };
+          window.addEventListener('afterprint', done);
+          window.print();
+        }, 180);
+      };
+
+      window.downloadDiagramSVG = function () {
+        if (!currentDiagramData) return;
+        const data = currentDiagramData;
+        const markers = BRANCH_COLORS.map(col => `<marker id="svgarr_${col.replace('#', '')}" markerWidth="9" markerHeight="9" refX="4.5" refY="7.5" orient="auto"><path d="M0.5,1 L4.5,7.5 L8.5,1 Z" fill="${col}" /></marker>`).join('');
+        const arrows = data.parentEdges.map(e => {
+          const p = data.nodes.get(e.parentId), c = data.nodes.get(e.childId);
+          if (!p || !c) return '';
+          const midY = (c.y - 40) - 32;
+          return `<path d="M ${p.x} ${p.y + 38} L ${p.x} ${midY} L ${c.x} ${midY} L ${c.x} ${c.y - 40}" fill="none" stroke="${p.color}" stroke-width="2.2" marker-end="url(#svgarr_${p.color.replace('#', '')})" />`;
+        }).join('');
+        const hearts = data.spousePairs.map(([aId, bId]) => {
+          const a = data.nodes.get(aId), b = data.nodes.get(bId);
+          if (!a || !b) return '';
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${a.color}" stroke-width="2"/><circle cx="${mx}" cy="${my}" r="11" fill="#fff" stroke="${a.color}" stroke-width="1.5"/><text x="${mx}" y="${my + 4.5}" text-anchor="middle" font-size="13" fill="#DC2626">♥</text>`;
+        }).join('');
+        const circles = Array.from(data.nodes.values()).map((n, i) => `
+          <clipPath id="clip_${i}"><circle cx="${n.x}" cy="${n.y}" r="32"/></clipPath>
+          <circle cx="${n.x}" cy="${n.y}" r="36" fill="#fff" stroke="${n.color}" stroke-width="4"/>
+          ${n.photo ? `<image href="${n.photo}" x="${n.x - 32}" y="${n.y - 32}" width="64" height="64" clip-path="url(#clip_${i})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${n.x}" y="${n.y + 6}" text-anchor="middle" font-size="20" font-weight="bold" fill="${n.color}">${escapeHtml((n.name || '?').charAt(0))}</text>`}
+          <text x="${n.x}" y="${n.y + 52}" text-anchor="middle" font-size="11" font-weight="bold" fill="#111">${escapeHtml(n.name)}</text>
+          <text x="${n.x}" y="${n.y + 66}" text-anchor="middle" font-size="9.5" fill="${n.color}">${escapeHtml(n.birthYear ? String(n.birthYear) : '')}</text>
+        `).join('');
+        const svgDoc = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="${data.width}" height="${data.height}" viewBox="0 0 ${data.width} ${data.height}" style="background:#FDF8F0;"><defs>${markers}</defs><rect width="100%" height="100%" fill="#FDF8F0"/><rect x="16" y="14" width="260" height="58" rx="14" fill="#581111"/><text x="34" y="42" fill="#FEF3C7" font-size="18" font-weight="bold">चन्ने वंशावळ</text><text x="34" y="60" fill="#FDE68A" font-size="10">Channe Family Tree • ${data.nodes.size} Members</text>${arrows}${hearts}${circles}</svg>`;
+        const blob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'Channe-Vanshavali-Tree.svg';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(currentLang === 'mr' ? 'SVG आकृती डाउनलोड झाली!' : 'SVG diagram downloaded!', 'success');
+      };
+
+      function populateRelationFinderDropdowns(nodesMap) {
+        const s1 = document.getElementById('relFinderPerson1');
+        const s2 = document.getElementById('relFinderPerson2');
+        if (!s1 || !s2) return;
+        const v1 = s1.value, v2 = s2.value;
+        const opts = `<option value="">-- सदस्य निवडा --</option>` +
+          Array.from(nodesMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+            .map(n => `<option value="${escapeHtml(n.id)}">${escapeHtml(n.name)} (${escapeHtml(n.city || '-')})</option>`).join('');
+        s1.innerHTML = opts; s2.innerHTML = opts;
+        if (v1) s1.value = v1; if (v2) s2.value = v2;
+      }
+
+      window.findMemberRelationship = function () {
+        const id1 = document.getElementById('relFinderPerson1').value;
+        const id2 = document.getElementById('relFinderPerson2').value;
+        const banner = document.getElementById('relationResultBanner');
+        if (!id1 || !id2 || !currentDiagramData) { showToast('कृपया दोन सदस्य निवडा.', 'error'); return; }
+        if (id1 === id2) { banner.innerHTML = 'हा एकच सदस्य आहे.'; banner.classList.remove('hidden'); return; }
+        const adj = new Map();
+        const add = (u, v, type, key) => { if (!adj.has(u)) adj.set(u, []); adj.get(u).push({ to: v, type, key }); };
+        currentDiagramData.parentEdges.forEach(e => { const k = 'pc:' + e.parentId + '->' + e.childId; add(e.parentId, e.childId, 'child', k); add(e.childId, e.parentId, 'parent', k); });
+        currentDiagramData.spousePairs.forEach(([a, b]) => { const k = 'sp:' + [a, b].sort().join('||'); add(a, b, 'spouse', k); add(b, a, 'spouse', k); });
+
+        const q = [[id1]], vis = new Set([id1]), stepMap = new Map();
+        let found = null;
+        while (q.length > 0) {
+          const path = q.shift(), curr = path[path.length - 1];
+          if (curr === id2) { found = path; break; }
+          for (const st of (adj.get(curr) || [])) {
+            if (!vis.has(st.to)) { vis.add(st.to); stepMap.set(curr + '>' + st.to, st); q.push([...path, st.to]); }
+          }
+        }
+        if (!found) {
+          highlightedMemberIds.clear(); highlightedEdgeKeys.clear();
+          banner.innerHTML = '<strong>थेट दुवा सापडला नाही.</strong> सदस्य माहितीमध्ये वडील/आई/जोडीदार लिंक करा.';
+          banner.classList.remove('hidden'); window.renderPersonDiagram(); return;
+        }
+        highlightedMemberIds = new Set(found); highlightedEdgeKeys = new Set();
+        const parts = [];
+        for (let i = 0; i < found.length - 1; i++) {
+          const st = stepMap.get(found[i] + '>' + found[i + 1]);
+          highlightedEdgeKeys.add(st.key);
+          parts.push(escapeHtml(currentDiagramData.nodes.get(found[i]).name) + (st.type === 'spouse' ? ' ──♥── ' : (st.type === 'child' ? ' ──▼── ' : ' ──▲── ')));
+        }
+        parts.push(escapeHtml(currentDiagramData.nodes.get(found[found.length - 1]).name));
+        banner.innerHTML = `<div class="font-extrabold text-forest-800">🤝 नातेसंबंध दुवा (${found.length - 1} टप्पे):</div><div class="text-xs font-bold text-maroon-900">${parts.join('')}</div>`;
+        banner.classList.remove('hidden');
+        window.renderPersonDiagram();
+      };
+
+      window.clearRelationshipHighlight = function () {
+        highlightedMemberIds.clear(); highlightedEdgeKeys.clear();
+        document.getElementById('relationResultBanner').classList.add('hidden');
+        window.renderPersonDiagram();
+      };
+
+      window.openMemberModal = function (memberId) {
+        if (!currentDiagramData) return;
+        const n = currentDiagramData.nodes.get(memberId);
+        if (!n) return;
+        const fam = allFamilies.find(f => f.id === n.famId);
+        const isOwner = fam && currentUser && (fam.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder'));
+        document.getElementById('memberModalTitle').textContent = n.name;
+        const opts = '<option value="">-- निवडा --</option>' + Array.from(currentDiagramData.nodes.values()).filter(x => x.id !== n.id).map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} (${escapeHtml(x.city || '-')})</option>`).join('');
+        const mapsHref = getGoogleMapsHref(n, n.city);
+        const waNum = cleanPhoneForWhatsApp(n.phone);
+
+        document.getElementById('memberModalBody').innerHTML = `
+          <div class="flex items-center gap-4">
+            <div class="w-20 h-20 rounded-full p-1 bg-white shadow shrink-0" style="border:4px solid ${n.color};">
+              ${n.photo ? `<img src="${n.photo}" class="w-full h-full rounded-full object-cover"/>` : `<div class="w-full h-full rounded-full flex items-center justify-center text-3xl font-extrabold" style="color:${n.color}">${n.isLocked ? '🔒' : escapeHtml((n.name || '?').charAt(0))}</div>`}
+            </div>
+            <div class="space-y-1 text-xs sm:text-sm">
+              <div class="font-extrabold text-maroon-900 text-lg">${n.isDeceased ? 'स्व. ' : ''}${escapeHtml(n.name)}</div>
+              <div class="text-gray-600">📍 ${escapeHtml(n.city || '-')} ${n.birthYear ? '• 🎂 ' + n.birthYear : ''}</div>
+              ${n.education ? `<div>🎓 ${escapeHtml(n.education)}</div>` : ''}
+              ${n.profession ? `<div>💼 ${escapeHtml(n.profession)}</div>` : ''}
+              ${n.orgPost ? `<div>🏛️ ${escapeHtml(n.orgPost)}</div>` : ''}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-amber-200">
+            ${n.phone ? `<a href="tel:${escapeHtml(n.phone)}" class="px-3 py-1.5 rounded-xl bg-forest-800 text-white text-xs font-bold">📞 कॉल</a><a href="https://wa.me/${waNum}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 WhatsApp</a>` : ''}
+            ${mapsHref ? `<a href="${mapsHref}" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-700 text-white text-xs font-bold">📍 गुगल मॅप</a>` : ''}
+            ${isOwner ? `<button onclick="closeMemberModal(); editFamily('${fam.id}')" class="px-3 py-1.5 rounded-xl bg-maroon-800 text-white text-xs font-bold">✏️ संपादित करा</button>` : ''}
+          </div>
+          ${isOwner && !n.isLocked ? `
+            <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2.5">
+              <div class="text-xs font-extrabold text-blue-900">🔗 थेट नाते लिंक करा (Quick Link)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div><label class="font-bold block mb-0.5">वडील</label><select id="qlFather" class="w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white">${opts}</select></div>
+                <div><label class="font-bold block mb-0.5">आई</label><select id="qlMother" class="w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white">${opts}</select></div>
+                <div><label class="font-bold block mb-0.5">जोडीदार ♥</label><select id="qlSpouse" class="w-full px-2 py-1.5 rounded-lg border border-blue-300 bg-white">${opts}</select></div>
+              </div>
+              <button onclick="saveQuickMemberLinks('${fam.id}', '${escapeHtml(n.id)}')" class="w-full py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">💾 नाती जतन करा</button>
+            </div>` : ''}
+        `;
+        if (isOwner && !n.isLocked && n.rawMember) {
+          setTimeout(() => {
+            if (document.getElementById('qlFather')) document.getElementById('qlFather').value = n.rawMember.fatherId || '';
+            if (document.getElementById('qlMother')) document.getElementById('qlMother').value = n.rawMember.motherId || '';
+            if (document.getElementById('qlSpouse')) document.getElementById('qlSpouse').value = n.rawMember.spouseId || '';
+          }, 10);
+        }
+        document.getElementById('memberDetailModal').classList.remove('hidden');
+      };
+
+      window.closeMemberModal = function () { document.getElementById('memberDetailModal').classList.add('hidden'); };
+
+      window.saveQuickMemberLinks = async function (famId, memberId) {
+        const fam = allFamilies.find(f => f.id === famId);
+        if (!fam) return;
+        const fatherId = document.getElementById('qlFather').value || '';
+        const motherId = document.getElementById('qlMother').value || '';
+        const spouseId = document.getElementById('qlSpouse').value || '';
+        const updatedMembers = (fam.members || []).map(m => m.id === memberId ? { ...m, fatherId, motherId, spouseId } : m);
+        try {
+          await updateFamilyDoc(famId, { members: updatedMembers, updatedAt: Date.now() });
+          window.closeMemberModal();
+          showToast(currentLang === 'mr' ? 'थेट नाती अद्ययावत झाली!' : 'Relation links saved!', 'success');
+        } catch (err) {
+          showToast('Error: ' + err.message, 'error');
+        }
+      };
+
+      // ======================================================================
+      // 12. FAMILY BOX TREE & DETAIL MODAL
+      // ======================================================================
+      window.zoomTree = function (delta) {
+        treeZoom = Math.min(1.5, Math.max(0.45, +(treeZoom + delta).toFixed(2)));
+        document.getElementById('treeZoomContainer').style.transform = 'scale(' + treeZoom + ')';
+        document.getElementById('zoomLevelLabel').textContent = Math.round(treeZoom * 100) + '%';
+      };
+      window.resetTreeZoom = function () {
+        treeZoom = 1;
+        document.getElementById('treeZoomContainer').style.transform = 'scale(1)';
+        document.getElementById('zoomLevelLabel').textContent = '100%';
+      };
+
+      window.renderTree = function () {
+        const emptyEl = document.getElementById('treeEmptyState');
+        const diagWrap = document.getElementById('diagramViewWrapper');
+        const canvasWrap = document.getElementById('treeCanvasWrapper');
+        const visibleFams = allFamilies.filter(f =>
+          f.privacy !== 'completely_hidden' ||
+          (currentUser && (f.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder')))
+        );
+
+        if (visibleFams.length === 0) {
+          emptyEl.classList.remove('hidden'); diagWrap.classList.add('hidden'); canvasWrap.classList.add('hidden'); return;
+        }
+        emptyEl.classList.add('hidden');
+        if (treeViewMode === 'diagram') {
+          canvasWrap.classList.add('hidden'); diagWrap.classList.remove('hidden'); window.renderPersonDiagram(); return;
+        }
+        diagWrap.classList.add('hidden'); canvasWrap.classList.remove('hidden');
+
+        const search = (document.getElementById('treeSearchInput').value || '').trim().toLowerCase();
+        const fIds = new Set(visibleFams.map(f => f.id));
+        const childrenMap = {}; const roots = [];
+        visibleFams.forEach(f => {
+          if (f.parentFamilyId && fIds.has(f.parentFamilyId) && f.parentFamilyId !== f.id) {
+            if (!childrenMap[f.parentFamilyId]) childrenMap[f.parentFamilyId] = [];
+            childrenMap[f.parentFamilyId].push(f);
+          } else roots.push(f);
+        });
+        const sortAge = (a, b) => (a.earliestBirthYear || 9999) - (b.earliestBirthYear || 9999);
+        roots.sort(sortAge); Object.values(childrenMap).forEach(arr => arr.sort(sortAge));
+
+        const vis = new Set();
+        function nodeHtml(fam) {
+          if (vis.has(fam.id)) return ''; vis.add(fam.id);
+          const isFull = canViewFullFamily(fam);
+          const hit = search && ((fam.headName || '').toLowerCase().includes(search) || (fam.city || '').toLowerCase().includes(search));
+          const children = childrenMap[fam.id] || [];
+          const body = !isFull
+            ? `<div class="p-3 text-center"><div class="text-2xl mb-1">🔒</div><div class="font-extrabold text-maroon-900 text-sm">${escapeHtml(fam.headName)}</div><div class="text-[11px] text-gray-500">खाजगी कुटुंब</div></div>`
+            : `${fam.familyPhoto ? `<img src="${fam.familyPhoto}" class="w-full h-24 object-cover border-b border-amber-200" alt="Family"/>` : ''}
+               <div class="p-3 text-left">
+                 <div class="flex items-start justify-between gap-1"><div class="font-extrabold text-maroon-900 text-sm">${escapeHtml(fam.headName)}</div>${fam.earliestBirthYear ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-maroon-800 text-[10px] font-bold">${fam.earliestBirthYear}</span>` : ''}</div>
+                 <div class="text-[11px] text-amber-800 font-medium">📍 ${escapeHtml(fam.city || '-')}</div>
+                 <div class="mt-2 pt-1 border-t border-amber-200">${(fam.members || []).slice(0, 4).map(m => `<div class="flex justify-between text-[11px] py-0.5 border-b border-amber-100 last:border-0"><span class="truncate">${m.isDeceased ? 'स्व. ' : ''}${escapeHtml(m.name)}</span><span class="text-[10px] text-amber-800">${escapeHtml((m.relationInFamily || '').split('/')[0].trim())}</span></div>`).join('')}</div>
+               </div>`;
+          return `<li><div onclick="openFamilyModal('${fam.id}')" class="inline-block w-56 sm:w-60 bg-white rounded-2xl border-2 border-maroon-800/80 shadow-md hover:shadow-xl cursor-pointer overflow-hidden ${hit ? 'ring-4 ring-amber-400' : ''}"><div class="h-1.5 bg-gradient-to-r from-maroon-800 via-gold-500 to-maroon-800"></div>${body}</div>${children.length ? `<ul>${children.map(nodeHtml).join('')}</ul>` : ''}</li>`;
+        }
+        document.getElementById('treeZoomContainer').innerHTML = `<ul>${roots.map(nodeHtml).join('')}</ul>`;
+      };
+
+      window.openFamilyModal = function (familyId) {
+        const fam = allFamilies.find(f => f.id === familyId);
+        if (!fam) return;
+        const isFull = canViewFullFamily(fam);
+        const isOwner = currentUser && (fam.ownerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder'));
+        document.getElementById('modalFamilyTitle').textContent = fam.boxTitle || fam.headName;
+        const body = document.getElementById('modalFamilyBody');
+        if (!isFull) {
+          body.innerHTML = `<div class="text-center py-8 space-y-2"><div class="text-5xl">🔒</div><h4 class="text-xl font-extrabold text-maroon-900">${escapeHtml(fam.headName)}</h4><p class="text-sm text-gray-600">ही कुटुंब नोंद खाजगी ठेवली आहे.</p></div>`;
+        } else {
+          const membersHTML = (fam.members || []).map(m => {
+            const maps = getGoogleMapsHref(m, fam.city);
+            const wa = cleanPhoneForWhatsApp(m.phone);
+            return `<div class="flex flex-col sm:flex-row gap-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+              <div class="w-16 h-16 rounded-full bg-amber-200 shrink-0 overflow-hidden flex items-center justify-center text-2xl border-2 border-amber-400">${m.photo ? `<img src="${m.photo}" class="w-full h-full object-cover" alt="Member"/>` : '👤'}</div>
+              <div class="flex-1 text-xs sm:text-sm space-y-1">
+                <div class="font-extrabold text-maroon-900 text-base">${m.isDeceased ? 'स्व. ' : ''}${escapeHtml(m.name)} <span class="text-xs font-bold text-amber-800">(${escapeHtml((m.relationInFamily || '').split('/')[0].trim())})</span></div>
+                ${m.dob || m.birthYear ? `<div>🎂 जन्म: ${escapeHtml(m.dob || String(m.birthYear))}</div>` : ''}
+                ${m.education ? `<div>🎓 शिक्षण: ${escapeHtml(m.education)}</div>` : ''}
+                ${m.profession ? `<div>💼 व्यवसाय: ${escapeHtml(m.profession)}</div>` : ''}
+                ${m.orgPost ? `<div>🏛️ पद: ${escapeHtml(m.orgPost)}</div>` : ''}
+                ${m.phone || maps ? `<div class="flex flex-wrap gap-2 pt-1">${m.phone ? `<a href="tel:${escapeHtml(m.phone)}" class="px-3 py-1 rounded-lg bg-forest-800 text-white text-xs font-bold">📞 कॉल</a><a href="https://wa.me/${wa}" target="_blank" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">💬 WhatsApp</a>` : ''}${maps ? `<a href="${maps}" target="_blank" class="px-3 py-1 rounded-lg bg-blue-700 text-white text-xs font-bold">📍 गुगल मॅप</a>` : ''}</div>` : ''}
+              </div>
+            </div>`;
+          }).join('');
+          const linksHTML = (fam.interFamilyRelations || []).length > 0
+            ? `<div class="flex flex-wrap gap-1.5 pt-2">${fam.interFamilyRelations.map(l => `<span class="px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-[11px] font-bold text-maroon-900">🔗 ${escapeHtml(l.targetFamilyName)} — ${escapeHtml((l.relationType || '').split('/')[0].trim())}</span>`).join('')}</div>`
+            : '';
+          body.innerHTML = `
+            ${fam.familyPhoto ? `<img src="${fam.familyPhoto}" class="w-full max-h-64 object-cover rounded-2xl border border-amber-300" alt="Family"/>` : ''}
+            <div class="text-xs sm:text-sm bg-amber-50 p-3 rounded-xl border border-amber-200 flex flex-wrap justify-between gap-2"><span>📍 ${escapeHtml(fam.city || '-')}</span><span>✍️ ${escapeHtml(fam.ownerName || '-')}</span></div>
+            ${linksHTML}
+            <div class="space-y-3">${membersHTML || '<p class="text-sm text-gray-500">सदस्य नोंदवलेले नाहीत.</p>'}</div>
+            ${isOwner ? `<div class="flex justify-end gap-2 pt-4 border-t border-amber-200"><button onclick="editFamily('${fam.id}')" class="px-4 py-2 rounded-xl bg-amber-500 text-maroon-900 font-bold text-xs">✏️ संपादित करा</button><button onclick="deleteFamily('${fam.id}')" class="px-4 py-2 rounded-xl bg-red-700 text-white font-bold text-xs">🗑️ काढून टाका</button></div>` : ''}
+          `;
+        }
+        document.getElementById('familyDetailModal').classList.remove('hidden');
+      };
+
+      window.closeFamilyModal = function () { document.getElementById('familyDetailModal').classList.add('hidden'); };
+
+      window.deleteFamily = async function (familyId) {
+        const ok = await customConfirm('कुटुंब काढून टाका?', 'ही कुटुंब चौकट कायमची काढली जाईल.');
+        if (!ok) return;
+        try {
+          await deleteFamilyDoc(familyId);
+          window.closeFamilyModal();
+          showToast('कुटुंब काढून टाकले.', 'info');
+        } catch (err) { showToast('Error: ' + err.message, 'error'); }
+      };
+
+      // ======================================================================
+      // 13. RELATIVES MAP (CARTO Voyager + Esri Layers - NO OSM 403!)
+      // ======================================================================
+      function initLeafletMap() {
+        const el = document.getElementById('relativesMap');
+        if (!el) return;
+        if (typeof L === 'undefined') {
+          el.innerHTML = '<div class="p-6 text-center text-sm text-maroon-900 font-semibold">नकाशा लायब्ररी उपलब्ध नाही. कृपया खालील यादीतून थेट गुगल मॅप उघडा.</div>';
+          return;
+        }
+        if (leafletMap) { leafletMap.invalidateSize(); return; }
+        leafletMap = L.map('relativesMap').setView([19.7515, 75.7139], 6);
+
+        const carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CARTO', maxZoom: 19
+        });
+        const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri', maxZoom: 19
+        });
+        const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri', maxZoom: 18
+        });
+
+        let switched = false;
+        carto.on('tileerror', () => {
+          if (!switched) {
+            switched = true;
+            if (leafletMap.hasLayer(carto)) leafletMap.removeLayer(carto);
+            esriStreet.addTo(leafletMap);
+          }
+        });
+
+        carto.addTo(leafletMap);
+        L.control.layers({
+          'नकाशा (Standard)': carto,
+          'रस्ते नकाशा (Street)': esriStreet,
+          'उपग्रह (Satellite)': esriSat
+        }).addTo(leafletMap);
+      }
+
+      window.renderMapAndDirectory = function () {
+        const search = (document.getElementById('mapSearchInput').value || '').trim().toLowerCase();
+        const list = allFamilies.filter(f => {
+          if (f.privacy === 'completely_hidden' && f.ownerUid !== currentUser.uid) return false;
+          if (f.hideFromMap && f.ownerUid !== currentUser.uid) return false;
+          if (!search) return true;
+          return (f.headName || '').toLowerCase().includes(search) || (f.city || '').toLowerCase().includes(search) ||
+            (canViewFullFamily(f) && (f.members || []).some(m => (m.name || '').toLowerCase().includes(search) || (m.profession || '').toLowerCase().includes(search)));
+        });
+
+        if (leafletMap && typeof L !== 'undefined') {
+          leafletMarkers.forEach(m => leafletMap.removeLayer(m));
+          leafletMarkers = [];
+          const bounds = [];
+          list.forEach(f => {
+            if (f.lat && f.lng) {
+              const marker = L.marker([f.lat, f.lng]).addTo(leafletMap);
+              marker.bindPopup(`<div class="text-xs font-sans"><strong>${escapeHtml(f.headName)}</strong><br/>📍 ${escapeHtml(f.city || '')}<br/><button onclick="openFamilyModal('${f.id}')" class="mt-1 text-amber-700 font-bold underline">तपशील पहा</button></div>`);
+              leafletMarkers.push(marker);
+              bounds.push([f.lat, f.lng]);
+            }
+          });
+          if (bounds.length > 0) leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+        }
+
+        const dirEl = document.getElementById('mapDirectoryList');
+        dirEl.innerHTML = list.length === 0
+          ? `<div class="col-span-full text-center py-8 text-gray-500 text-sm">कोणतेही कुटुंब सापडले नाही.</div>`
+          : list.map(f => {
+              const isOwn = currentUser && f.ownerUid === currentUser.uid;
+              const req = allRelationRequests.find(r => currentUser && r.requesterUid === currentUser.uid && r.targetFamilyId === f.id);
+              let btn = isOwn ? `<span class="text-xs text-emerald-700 font-bold">✓ तुमचे कुटुंब</span>`
+                : (req && req.status === 'approved' ? `<button onclick="showRelationPath('${f.id}')" class="px-3 py-1.5 rounded-lg bg-forest-800 text-white text-xs font-bold">🤝 नातेसंबंध पहा</button>`
+                : (req && req.status === 'pending' ? `<span class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">⏳ प्रलंबित</span>`
+                : `<button onclick="requestRelationPermission('${f.id}')" class="px-3 py-1.5 rounded-lg bg-maroon-800 text-white text-xs font-bold">🔐 परवानगी मागा</button>`));
+              const gm = f.lat && f.lng ? 'https://www.google.com/maps/search/?api=1&query=' + f.lat + ',' + f.lng : (f.city ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(f.city) : '');
+              return `<div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm space-y-2">
+                <div class="font-extrabold text-maroon-900">${escapeHtml(f.headName)}</div>
+                <div class="text-xs text-amber-800">📍 ${escapeHtml(f.city || '-')}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-100">
+                  <div class="flex gap-2">
+                    <button onclick="openFamilyModal('${f.id}')" class="text-xs font-bold text-maroon-800 hover:underline">तपशील</button>
+                    ${gm ? `<a href="${gm}" target="_blank" class="text-xs font-bold text-blue-700 hover:underline">Google Map</a>` : ''}
+                  </div>
+                  ${btn}
+                </div>
+              </div>`;
+            }).join('');
+      };
+
+      window.requestRelationPermission = async function (targetFamilyId) {
+        const targetFam = allFamilies.find(f => f.id === targetFamilyId);
+        if (!targetFam) return;
+        const myFam = allFamilies.find(f => f.ownerUid === currentUser.uid);
+        try {
+          await addRelReqDoc({
+            requesterUid: currentUser.uid, requesterName: currentUserProfile.name,
+            requesterFamilyId: myFam ? myFam.id : null, targetFamilyId: targetFam.id,
+            targetFamilyName: targetFam.headName, targetOwnerUid: targetFam.ownerUid,
+            status: 'pending', createdAt: Date.now()
+          });
+          showToast('परवानगी विनंती पाठवली!', 'success');
+        } catch (err) { showToast('Error: ' + err.message, 'error'); }
+      };
+
+      window.showRelationPath = function (targetFamilyId) {
+        const targetFam = allFamilies.find(f => f.id === targetFamilyId);
+        const myFam = allFamilies.find(f => f.ownerUid === currentUser.uid);
+        const body = document.getElementById('relationPathBody');
+        if (!myFam) { body.innerHTML = '<p class="text-sm">कृपया आधी तुमचे स्वतःचे कुटुंब जोडा.</p>'; }
+        else {
+          const chain = (f) => { const arr = []; let c = f; const s = new Set(); while (c && !s.has(c.id)) { s.add(c.id); arr.push(c); c = allFamilies.find(x => x.id === c.parentFamilyId); } return arr; };
+          const pA = chain(myFam), pB = chain(targetFam);
+          const setB = new Set(pB.map(x => x.id));
+          const common = pA.find(x => setB.has(x.id));
+          body.innerHTML = common
+            ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-center font-bold text-maroon-900">🌳 समान पूर्वज: ${escapeHtml(common.headName)}</div>`
+            : `<p class="text-sm">समान पूर्वज अद्याप जोडलेले नाहीत.</p>`;
+        }
+        document.getElementById('relationPathModal').classList.remove('hidden');
+      };
+
+      // ======================================================================
+      // 14. MERGE DUPLICATE ANCESTORS
+      // ======================================================================
+      function populateMergeDropdowns() {
+        const opts = allFamilies.map(f => `<option value="${f.id}">${escapeHtml(f.headName)} (${escapeHtml(f.city || '-')})</option>`).join('');
+        const p = document.getElementById('mergePrimarySelect'), d = document.getElementById('mergeDuplicateSelect');
+        if (p) p.innerHTML = opts; if (d) d.innerHTML = opts;
+      }
+
+      window.executeMergeAncestors = async function () {
+        const pId = document.getElementById('mergePrimarySelect').value;
+        const dId = document.getElementById('mergeDuplicateSelect').value;
+        if (!pId || !dId || pId === dId) { showToast('दोन वेगवेगळ्या पूर्वज चौकटी निवडा.', 'error'); return; }
+        const p = allFamilies.find(f => f.id === pId), d = allFamilies.find(f => f.id === dId);
+        if (!p || !d) return;
+        const ok = await customConfirm('पूर्वज एकत्र करा?', `"${d.headName}" हे "${p.headName}" मध्ये एकत्र केले जातील.`);
+        if (!ok) return;
+        try {
+          const names = new Set((p.members || []).map(m => (m.name || '').toLowerCase()));
+          const merged = [...(p.members || [])];
+          (d.members || []).forEach(m => { if (!names.has((m.name || '').toLowerCase())) merged.push(m); });
+          await updateFamilyDoc(pId, { members: merged, familyPhoto: p.familyPhoto || d.familyPhoto || '', updatedAt: Date.now() });
+          for (const ch of allFamilies.filter(f => f.parentFamilyId === dId)) {
+            await updateFamilyDoc(ch.id, { parentFamilyId: pId });
+          }
+          await deleteFamilyDoc(dId);
+          showToast('पूर्वज यशस्वीरित्या एकत्र झाले!', 'success');
+          window.switchTab('tree');
+        } catch (err) { showToast('Merge failed: ' + err.message, 'error'); }
+      };
+
+      // ======================================================================
+      // 15. APPROVALS & PERMISSIONS
+      // ======================================================================
+      function renderApprovals() {
+        const pendingUsers = allUsers.filter(u => u.status === 'pending');
+        const incoming = allRelationRequests.filter(r => r.status === 'pending' && currentUser && (r.targetOwnerUid === currentUser.uid || (currentUserProfile && currentUserProfile.role === 'founder')));
+        const badge = document.getElementById('pendingCountBadge');
+        if (badge) {
+          const total = pendingUsers.length + incoming.length;
+          badge.textContent = total;
+          badge.classList.toggle('hidden', total === 0);
+        }
+        const uEl = document.getElementById('pendingUsersList');
+        if (uEl) uEl.innerHTML = pendingUsers.length === 0 ? '<p class="text-xs text-gray-500">कोणतीही प्रलंबित नोंदणी नाही.</p>' :
+          pendingUsers.map(u => `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap justify-between items-center gap-3"><div class="text-xs sm:text-sm"><strong>${escapeHtml(u.name)}</strong> (${escapeHtml(u.city || '-')})<div class="text-xs text-gray-600">${escapeHtml(u.relationNote || '')}</div></div><div class="flex gap-2"><button onclick="decideUser('${u.uid}','approved')" class="px-3 py-1.5 rounded-lg bg-forest-800 text-white text-xs font-bold">✓ मंजूर</button><button onclick="decideUser('${u.uid}','rejected')" class="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-bold">✕ नकार</button></div></div>`).join('');
+        const rEl = document.getElementById('pendingRelationRequestsList');
+        if (rEl) rEl.innerHTML = incoming.length === 0 ? '<p class="text-xs text-gray-500">कोणतीही प्रलंबित परवानगी विनंती नाही.</p>' :
+          incoming.map(r => `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap justify-between items-center gap-3"><div class="text-xs sm:text-sm"><strong>${escapeHtml(r.requesterName)}</strong> → ${escapeHtml(r.targetFamilyName)}</div><div class="flex gap-2"><button onclick="decideRelationRequest('${r.id}','approved')" class="px-3 py-1.5 rounded-lg bg-forest-800 text-white text-xs font-bold">✓ द्या</button><button onclick="decideRelationRequest('${r.id}','rejected')" class="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-bold">✕ नकार</button></div></div>`).join('');
+      }
+
+      window.decideUser = async function (uid, status) {
+        try { await updateUserDoc(uid, { status, approvedBy: currentUser.uid, approvedAt: Date.now() }); showToast(status === 'approved' ? 'मंजुरी दिली!' : 'नाकारली.', 'success'); }
+        catch (err) { showToast('Error: ' + err.message, 'error'); }
+      };
+      window.decideRelationRequest = async function (reqId, status) {
+        try { await updateRelReqDoc(reqId, { status, decidedAt: Date.now() }); showToast(status === 'approved' ? 'परवानगी दिली!' : 'नाकारली.', 'success'); }
+        catch (err) { showToast('Error: ' + err.message, 'error'); }
+      };
+
+      // ======================================================================
+      // 16. SELECTIVE PRINT (INCLUDES INTER-FAMILY RELATIONS)
+      // ======================================================================
+      function renderPrintControls() {
+        const box = document.getElementById('printFamilyCheckboxes');
+        if (!box) return;
+        const sorted = [...allFamilies].filter(f => canViewFullFamily(f)).sort((a, b) => (a.earliestBirthYear || 9999) - (b.earliestBirthYear || 9999));
+        if (selectedPrintIds.size === 0 && sorted.length > 0) sorted.forEach(f => selectedPrintIds.add(f.id));
+        box.innerHTML = sorted.map(f => `<label class="flex items-center gap-2 text-xs p-2 rounded-lg hover:bg-amber-50 cursor-pointer border border-amber-100"><input type="checkbox" value="${f.id}" ${selectedPrintIds.has(f.id) ? 'checked' : ''} onchange="togglePrintFamily('${f.id}', this.checked)" /><span class="truncate font-semibold text-maroon-900">${escapeHtml(f.headName)}</span></label>`).join('');
+        window.renderPrintPreview();
+      }
+
+      window.togglePrintFamily = function (id, checked) {
+        if (checked) selectedPrintIds.add(id); else selectedPrintIds.delete(id);
+        window.renderPrintPreview();
+      };
+
+      window.printSelectMode = function (mode) {
+        selectedPrintIds.clear();
+        if (mode === 'all') allFamilies.forEach(f => { if (canViewFullFamily(f)) selectedPrintIds.add(f.id); });
+        else if (mode === 'mine') {
+          allFamilies.filter(f => currentUser && f.ownerUid === currentUser.uid).forEach(f => {
+            let curr = f; const seen = new Set();
+            while (curr && !seen.has(curr.id)) {
+              seen.add(curr.id); selectedPrintIds.add(curr.id);
+              curr = curr.parentFamilyId ? allFamilies.find(x => x.id === curr.parentFamilyId) : null;
+            }
+          });
+        }
+        renderPrintControls();
+      };
+
+      window.renderPrintPreview = function () {
+        const area = document.getElementById('printPreviewArea');
+        if (!area) return;
+        const showFamPhoto = document.getElementById('optPrintFamPhoto').checked;
+        const showIndPhoto = document.getElementById('optPrintIndPhoto').checked;
+        const showContact = document.getElementById('optPrintContact').checked;
+        const showDates = document.getElementById('optPrintDates').checked;
+        const showCareer = document.getElementById('optPrintCareer').checked;
+        const showInterFam = document.getElementById('optPrintInterFam').checked;
+        const selected = allFamilies.filter(f => selectedPrintIds.has(f.id)).sort((a, b) => (a.earliestBirthYear || 9999) - (b.earliestBirthYear || 9999));
+
+        const cards = selected.map(f => {
+          const interLinksHtml = (showInterFam && (f.interFamilyRelations || []).length > 0)
+            ? `<div class="flex flex-wrap gap-1.5 pt-2 border-t border-amber-200">${f.interFamilyRelations.map(l => `<span class="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-bold text-maroon-900">🔗 ${escapeHtml(l.targetFamilyName)} (${escapeHtml((l.relationType || '').split('/')[0].trim())})${l.note ? ' — ' + escapeHtml(l.note) : ''}</span>`).join('')}</div>`
+            : '';
+
+          return `
+          <div class="print-family-card p-4 rounded-2xl border-2 border-maroon-800 bg-white space-y-3">
+            <div class="flex items-center justify-between border-b border-amber-300 pb-2">
+              <div><h4 class="text-base font-extrabold text-maroon-900">${escapeHtml(f.headName)}</h4><div class="text-xs text-gray-600">📍 ${escapeHtml(f.city || '-')}</div></div>
+              ${showFamPhoto && f.familyPhoto ? `<img src="${f.familyPhoto}" class="h-14 w-20 object-cover rounded-lg border border-amber-300" alt="Family"/>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${(f.members || []).map(m => `
+                <div class="flex items-start gap-2 p-2 rounded-lg bg-amber-50/60 border border-amber-200 text-xs">
+                  ${showIndPhoto && m.photo ? `<img src="${m.photo}" class="w-10 h-10 rounded-full object-cover border border-amber-400 shrink-0" alt="Member"/>` : ''}
+                  <div>
+                    <div class="font-bold text-maroon-900">${m.isDeceased ? 'स्व. ' : ''}${escapeHtml(m.name)} (${escapeHtml((m.relationInFamily || '').split('/')[0].trim())})</div>
+                    ${showDates && (m.dob || m.birthYear) ? `<div>जन्म: ${escapeHtml(m.dob || String(m.birthYear))}${m.isDeceased && m.dod ? ' • मृत्यू: ' + escapeHtml(m.dod) : ''}</div>` : ''}
+                    ${showCareer && (m.education || m.profession || m.orgPost) ? `<div>${[m.education, m.profession, m.orgPost].filter(Boolean).map(escapeHtml).join(' • ')}</div>` : ''}
+                    ${showContact && (m.phone || m.address) ? `<div>${m.phone ? '📞 ' + escapeHtml(m.phone) : ''}${m.phone && m.address ? ' • ' : ''}${m.address ? '🏠 ' + escapeHtml(m.address) : ''}</div>` : ''}
+                  </div>
+                </div>`).join('')}
+            </div>
+            ${interLinksHtml}
+          </div>`;
+        }).join('');
+
+        area.innerHTML = `<div class="text-center border-b-2 border-maroon-800 pb-4 mb-6"><div class="w-16 h-16 mx-auto mb-2">${CHANNE_LOGO_SVG}</div><h2 class="text-2xl font-extrabold font-serif text-maroon-900">चन्ने वंशावळ (Channe Family Tree)</h2></div><div class="space-y-4">${cards || '<p class="text-center text-gray-500 text-sm py-8">प्रिंटसाठी कुटुंबे निवडा.</p>'}</div>`;
+      };
+
+      // ======================================================================
+      // 17. JSON BACKUP & RESTORE
+      // ======================================================================
+      function renderBackupStats() {
+        const isFounder = currentUserProfile && currentUserProfile.role === 'founder';
+        const rs = document.getElementById('restoreSectionWrap');
+        if (rs) rs.classList.toggle('hidden', !isFounder);
+        const fams = isFounder ? allFamilies : allFamilies.filter(canViewFullFamily);
+        let memCount = 0, photoCount = 0;
+        fams.forEach(f => {
+          if (f.familyPhoto) photoCount++;
+          (f.members || []).forEach(m => { memCount++; if (m.photo) photoCount++; });
+        });
+        const approxKB = Math.round((JSON.stringify(fams).length) / 1024);
+        if (document.getElementById('statFamilies')) document.getElementById('statFamilies').textContent = fams.length;
+        if (document.getElementById('statMembers')) document.getElementById('statMembers').textContent = memCount;
+        if (document.getElementById('statPhotos')) document.getElementById('statPhotos').textContent = photoCount;
+        if (document.getElementById('statSize')) document.getElementById('statSize').textContent = approxKB > 1024 ? (approxKB / 1024).toFixed(1) + ' MB' : approxKB + ' KB';
+
+        const last = localStorage.getItem(LAST_BACKUP_KEY);
+        const badge = document.getElementById('lastBackupBadge');
+        const rem = document.getElementById('backupReminderBanner');
+        if (badge) badge.textContent = last ? ('Last: ' + new Date(Number(last)).toLocaleDateString()) : 'No backup yet';
+        if (rem) rem.classList.toggle('hidden', last && (Date.now() - Number(last) < 30 * 86400000));
+      }
+
+      window.downloadJsonBackup = function () {
+        const isFounder = currentUserProfile && currentUserProfile.role === 'founder';
+        const payload = {
+          app: 'Channe Vanshavali',
+          version: '2.0',
+          exportedAt: new Date().toISOString(),
+          families: isFounder ? allFamilies : allFamilies.filter(canViewFullFamily),
+          users: isFounder ? allUsers : (currentUserProfile ? [currentUserProfile] : []),
+          relationRequests: isFounder ? allRelationRequests : allRelationRequests.filter(r => currentUser && r.requesterUid === currentUser.uid)
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'Channe-Vanshavali-Backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+        renderBackupStats();
+        showToast(currentLang === 'mr' ? 'JSON बॅकअप डाउनलोड झाला!' : 'JSON backup downloaded!', 'success');
+      };
+
+      window.handleRestoreFileSelected = function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.families)) throw new Error('Invalid schema');
+            pendingRestoreData = parsed;
+            document.getElementById('restorePreviewText').textContent =
+              'Families: ' + parsed.families.length + ' | Users: ' + (parsed.users ? parsed.users.length : 0);
+            document.getElementById('restorePreviewBox').classList.remove('hidden');
+          } catch {
+            pendingRestoreData = null;
+            document.getElementById('restorePreviewBox').classList.add('hidden');
+            showToast('अवैध बॅकअप फाईल.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      window.executeJsonRestore = async function () {
+        if (!pendingRestoreData) return;
+        const mode = document.querySelector('input[name="restoreMode"]:checked').value;
+        const fams = pendingRestoreData.families || [];
+        let ok = 0, skip = 0, fail = 0;
+        const wrap = document.getElementById('restoreProgressWrap');
+        const bar = document.getElementById('restoreProgressBar');
+        const txt = document.getElementById('restoreResultText');
+        wrap.classList.remove('hidden');
+        for (let i = 0; i < fams.length; i++) {
+          const f = fams[i];
+          const exists = allFamilies.some(x => x.id === f.id);
+          try {
+            if (exists && mode === 'add_missing') skip++;
+            else if (exists && mode === 'upsert') { await updateFamilyDoc(f.id, f); ok++; }
+            else { await addFamilyDoc(f, f.id); ok++; }
+          } catch { fail++; }
+          bar.style.width = Math.round(((i + 1) / Math.max(1, fams.length)) * 100) + '%';
+        }
+        txt.textContent = 'पूर्ण: ' + ok + ' जोडले/अपडेट, ' + skip + ' वगळले, ' + fail + ' अयशस्वी.';
+        showToast('बॅकअप रिस्टोअर पूर्ण झाले!', 'success');
+      };
+
+      // ======================================================================
+      // 18. BOOTSTRAP & EVENT WIRING
+      // ======================================================================
+      function bootApp() {
+        try {
+          document.getElementById('headerLogo').innerHTML = CHANNE_LOGO_SVG;
+          document.getElementById('onboardingLogo').innerHTML = CHANNE_LOGO_SVG;
+          document.getElementById('aboutLogo').innerHTML = CHANNE_LOGO_SVG;
+
+          document.getElementById('registrationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+            const name = document.getElementById('regName').value.trim();
+            const city = document.getElementById('regCity').value.trim();
+            const contact = document.getElementById('regContact').value.trim();
+            const relationNote = document.getElementById('regRelationNote').value.trim();
+            const refUid = document.getElementById('regRefSelect').value || '';
+            const isFirst = allUsers.filter(u => u.status === 'approved').length === 0;
+            try {
+              await saveUserDoc(currentUser.uid, {
+                uid: currentUser.uid, name, city, contact, relationNote, referenceUid: refUid,
+                role: isFirst ? 'founder' : 'member',
+                status: isFirst ? 'approved' : 'pending',
+                createdAt: Date.now()
+              });
+              showToast(isFirst ? 'मूळ संस्थापक म्हणून नोंदणी यशस्वी!' : 'मंजुरी विनंती पाठवली आहे.', 'success');
+            } catch (err) { showToast('Error: ' + err.message, 'error'); }
+          });
+
+          document.getElementById('familyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !currentUserProfile || currentUserProfile.status !== 'approved') return;
+            const headName = document.getElementById('famHeadName').value.trim();
+            const boxTitle = document.getElementById('famBoxTitle').value.trim() || headName;
+            const parentFamilyId = document.getElementById('famParentId').value || null;
+            const city = document.getElementById('famCity').value.trim();
+            let lat = parseFloat(document.getElementById('famLat').value) || null;
+            let lng = parseFloat(document.getElementById('famLng').value) || null;
+            if (!lat && city) {
+              const lower = city.toLowerCase().split(',')[0].trim();
+              if (PRESET_COORDS[lower]) { lat = PRESET_COORDS[lower][0]; lng = PRESET_COORDS[lower][1]; }
+            }
+            const privacy = document.getElementById('famPrivacy').value;
+            const hideFromMap = document.getElementById('famHideFromMap').checked;
+            const editId = document.getElementById('editFamilyId').value;
+
+            const interFamilyRelations = [];
+            document.querySelectorAll('.inter-fam-row').forEach(row => {
+              const targetFamilyId = row.querySelector('.if-target').value;
+              if (!targetFamilyId) return;
+              const tf = allFamilies.find(f => f.id === targetFamilyId);
+              interFamilyRelations.push({
+                targetFamilyId, targetFamilyName: tf ? tf.headName : '',
+                relationType: row.querySelector('.if-type').value, note: row.querySelector('.if-note').value.trim()
+              });
+            });
+
+            const members = [];
+            let earliestYear = 9999;
+            document.querySelectorAll('.member-row').forEach(row => {
+              const name = row.querySelector('.m-name').value.trim();
+              if (!name) return;
+              const birthYear = parseInt(row.querySelector('.m-birthYear').value, 10) || null;
+              if (birthYear && birthYear < earliestYear) earliestYear = birthYear;
+              members.push({
+                id: row.dataset.memberId || ('m_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6)),
+                name,
+                gender: row.querySelector('.m-gender') ? row.querySelector('.m-gender').value : '',
+                fatherId: row.querySelector('.m-father-id') ? row.querySelector('.m-father-id').value : '',
+                motherId: row.querySelector('.m-mother-id') ? row.querySelector('.m-mother-id').value : '',
+                spouseId: row.querySelector('.m-spouse-id') ? row.querySelector('.m-spouse-id').value : '',
+                membershipType: row.querySelector('.m-type').value,
+                relationInFamily: row.querySelector('.m-relation').value,
+                relatedToMember: row.querySelector('.m-related-to').value || '',
+                intraRelationDetail: row.querySelector('.m-relation-detail').value.trim(),
+                phone: row.querySelector('.m-phone').value.trim(),
+                address: row.querySelector('.m-address').value.trim(),
+                googleMapsUrl: row.querySelector('.m-maplink').value.trim(),
+                lat: parseFloat(row.querySelector('.m-lat').value) || null,
+                lng: parseFloat(row.querySelector('.m-lng').value) || null,
+                dob: row.querySelector('.m-dob').value || '',
+                birthYear,
+                isDeceased: row.querySelector('.m-deceased').checked,
+                dod: row.querySelector('.m-dod').value || '',
+                education: row.querySelector('.m-edu').value.trim(),
+                profession: row.querySelector('.m-prof').value.trim(),
+                orgPost: row.querySelector('.m-post').value.trim(),
+                notes: row.querySelector('.m-notes').value.trim(),
+                photo: row.dataset.photo || ''
+              });
+            });
+            members.sort((a, b) => (a.birthYear || 9999) - (b.birthYear || 9999));
+
+            const payload = {
+              headName, boxTitle, parentFamilyId, city, lat, lng,
+              familyPhoto: currentFamilyPhotoData || '', privacy, hideFromMap,
+              earliestBirthYear: earliestYear === 9999 ? null : earliestYear,
+              interFamilyRelations, members, updatedAt: Date.now()
+            };
+
+            // Firestore 1 MiB document size safety check
+            const payloadBytes = new Blob([JSON.stringify(payload)]).size;
+            if (storageMode === 'firestore' && payloadBytes > FIRESTORE_DOC_LIMIT_BYTES) {
+              showToast(
+                currentLang === 'mr'
+                  ? `नोंदीचा आकार खूप मोठा आहे (${Math.round(payloadBytes / 1024)} KB). कृपया काही फोटो लहान करा किंवा काढा.`
+                  : `Record size is too large for Firestore (${Math.round(payloadBytes / 1024)} KB, limit ~1 MB). Please remove some photos.`,
+                'error'
+              );
+              return;
+            }
+
+            try {
+              if (editId) {
+                await updateFamilyDoc(editId, payload);
+                showToast(currentLang === 'mr' ? 'कुटुंबाची माहिती अद्ययावत झाली!' : 'Family updated!', 'success');
+              } else {
+                payload.ownerUid = currentUser.uid;
+                payload.ownerName = currentUserProfile.name;
+                payload.createdAt = Date.now();
+                await addFamilyDoc(payload);
+                showToast(currentLang === 'mr' ? 'नवीन कुटुंब वंशावळीत जोडले गेले!' : 'New family added!', 'success');
+              }
+              window.resetFamilyForm();
+              window.switchTab('tree');
+            } catch (err) { showToast('Save failed: ' + err.message, 'error'); }
+          });
+
+          applyTranslations();
+          initFirebase();
+        } catch (err) {
+          console.error('Boot error:', err);
+          const ls = document.getElementById('loadingScreen');
+          if (ls) ls.innerHTML = '<div class="p-6 bg-red-50 border border-red-300 rounded-2xl text-red-900 text-sm">Error starting app: ' + escapeHtml(err.message) + '</div>';
+        }
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp);
+      else bootApp();
+    })();
+  </script>
+
+  <!-- PWA Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './' })
+          .catch((err) => console.warn('Service worker registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>
